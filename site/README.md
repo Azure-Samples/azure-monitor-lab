@@ -23,6 +23,8 @@ Open `http://localhost:8000/`. Node.js 22+ is required for the build. No package
 
 The site stores **only checklist step IDs** in the visitor's browser storage. Checkmarks do not deploy, monitor or validate Azure resources and are not evidence of completion. Search, architecture filters and guide selection work without Azure credentials.
 
+Deep links support every documented scenario, including `?scenario=0`, on refresh and browser Back/Forward. Keyboard selection keeps focus on the selected scenario button.
+
 ## Publishing
 
 [Scenario Guide Pages](../.github/workflows/scenario-guide-pages.yml) validates pull requests and publishes `_site/` on pushes to `main`. Enable GitHub Pages with **Source: GitHub Actions** in repository settings (if not already enabled). The production URL will be `https://azure-samples.github.io/azure-monitor-lab/`. Branch previews are local; pushing this feature branch does not publish to the production site.

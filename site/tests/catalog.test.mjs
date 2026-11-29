@@ -3,9 +3,24 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createCatalog, createDeploymentCommands } from '../scripts/build.mjs';
 import { guides } from '../guides.js';
+import { scenarioIdFromSearch } from '../scenario-navigation.js';
 
 const source = await readFile(new URL('../../docs/DEMO-SCENARIOS.md', import.meta.url), 'utf8');
 const catalog = createCatalog(source);
+
+test('scenario deep links preserve zero and resolve only documented IDs', () => {
+  for (const [search, expected] of [
+    ['?scenario=0', 0],
+    ['?scenario=81', 81],
+    ['', 1],
+    ['?scenario=', 1],
+    ['?scenario=-1', 1],
+    ['?scenario=82', 1],
+    ['?scenario=invalid', 1]
+  ]) {
+    assert.equal(scenarioIdFromSearch(search, catalog), expected, search);
+  }
+});
 
 test('every documented scenario is addressable and classified', () => {
   assert.equal(catalog.length, 82);
