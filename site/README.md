@@ -8,6 +8,8 @@ The blue theme uses the repository's [Azure Monitor Lab logo](../docs/azure-moni
 
 The header embeds the original SVG so its wordmark stays dark against the white header, even when the browser prefers dark mode. The shared logo asset is unchanged. Motion is limited to small hover lifts, arrow/icon movement, a brief panel entrance and a one-time hero pulse; reduced-motion preferences disable animations and movement.
 
+The top-right GitHub logo links explicitly to the repository's `main` branch in a new tab. The mark is served from GitHub's official asset host; the link remains keyboard-accessible and labeled even if the image is unavailable.
+
 ## Run locally
 
 From the repository root:

@@ -98,6 +98,17 @@ test('header embeds the official SVG so the wordmark can override its dark-mode 
   assert.doesNotMatch(html, /<img class="brand-logo"/);
 });
 
+test('header GitHub logo opens the main branch with an accessible, safe external link', () => {
+  const header = html.match(/<header[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header);
+  const link = header.match(/<a class="github-link" ([^>]+)>([\s\S]*?)<\/a>/);
+  assert.ok(link);
+  assert.match(link[1], /href="https:\/\/github\.com\/Azure-Samples\/azure-monitor-lab\/tree\/main"/);
+  assert.match(link[1], /target="_blank" rel="noopener noreferrer"/);
+  assert.match(link[1], /aria-label="[^"]+main branch[^"]+"/);
+  assert.match(link[2], /<img [^>]*src="https:\/\/github\.githubassets\.com\/[^"]+GitHub-Mark\.png"/);
+});
+
 test('deployment documentation drift fails the build instead of publishing incomplete instructions', () => {
   assert.throws(() => createDeploymentCommands(readme.replace('### Option 1:', '### Portal:'), bicep, terraform),
     /Deployment guide section missing/);
