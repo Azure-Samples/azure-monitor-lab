@@ -1,4 +1,5 @@
 import { guides } from './guides.js';
+import { scenarioIdFromSearch } from './scenario-navigation.js';
 
 const source = 'https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/DEMO-SCENARIOS.md';
 const deepLinked = new URLSearchParams(location.search).has('scenario');
@@ -7,7 +8,7 @@ const state = {
   lane: 'all',
   stage: 'all',
   query: '',
-  selected: Number(new URLSearchParams(location.search).get('scenario')) || 1,
+  selected: 1,
   progressAvailable: true
 };
 const list = document.querySelector('#scenario-list');
@@ -150,9 +151,11 @@ document.querySelector('#stage-filter').addEventListener('change', (event) => {
 list.addEventListener('click', (event) => {
   const button = event.target.closest('[data-scenario]');
   if (!button) return;
+  const hadFocus = document.activeElement === button;
   state.selected = Number(button.dataset.scenario);
   updateLocation();
   renderList();
+  if (hadFocus) list.querySelector(`[data-scenario="${state.selected}"]`)?.focus({ preventScroll: true });
   if (matchMedia('(max-width: 900px)').matches) detail.scrollIntoView({ behavior: 'smooth' });
 });
 detail.addEventListener('change', (event) => {
@@ -224,7 +227,7 @@ document.querySelector('#deploy').addEventListener('click', async (event) => {
   }
 });
 window.addEventListener('popstate', () => {
-  state.selected = Number(new URLSearchParams(location.search).get('scenario')) || 1;
+  state.selected = scenarioIdFromSearch(location.search, state.scenarios);
   state.lane = 'all';
   state.stage = 'all';
   state.query = '';
@@ -237,7 +240,7 @@ try {
   const response = await fetch('./catalog.json');
   if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
   state.scenarios = await response.json();
-  if (!state.scenarios.some(({ id }) => id === state.selected)) state.selected = 1;
+  state.selected = scenarioIdFromSearch(location.search, state.scenarios);
   renderList();
   if (deepLinked && !location.hash) requestAnimationFrame(() => document.querySelector('#explorer').scrollIntoView());
 } catch (error) {
