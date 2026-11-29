@@ -1,0 +1,30 @@
+# Scenario guide
+
+Static, read-only companion to the [lab README](../README.md) and [numbered scenarios](../docs/DEMO-SCENARIOS.md). The architecture browser uses the same four lanes and separate Fabric workspace band as the README diagram. Six representative scenarios have shorter guided checklists; all 82 numbered scenarios link to their full walkthroughs in the repository. The source walkthroughs remain authoritative for prerequisites, commands, safety and recovery.
+
+The **Deploy to Azure** section presents the README's three deployment choices as equal rounded tiles: portal (including Network Watcher preparation and required Cloud Shell completion), scripted one-shot, and a staged Bicep/Terraform workshop starting at Stage A. Select a tile to show its commands in the full-width panel below; keyboard users can switch with Left/Right, Home and End. The portal button opens the published `main` wizard. Expand each command panel to copy its PowerShell commands; clipboard access requires HTTPS or localhost and browser permission. A visible message explains how to copy manually if access fails. Commands are never executed by the site.
+
+The blue theme uses the repository's [Azure Monitor Lab logo](../docs/azure-monitor-lab-logo.svg). Deployment commands are extracted at build time from the README and the [Bicep](../docs/DEPLOY-BICEP-STEP-BY-STEP.md) / [Terraform](../docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md) guides, not maintained as separate snippets. The build fails if the expected sections or command-block counts change; update the extraction and UI instructions alongside those guides.
+
+The header embeds the original SVG so its wordmark stays dark against the white header, even when the browser prefers dark mode. The shared logo asset is unchanged. Motion is limited to small hover lifts, arrow/icon movement, a brief panel entrance and a one-time hero pulse; reduced-motion preferences disable animations and movement.
+
+The top-right GitHub logo links explicitly to the repository's `main` branch in a new tab. The mark is served from GitHub's official asset host; the link remains keyboard-accessible and labeled even if the image is unavailable.
+
+## Run locally
+
+From the repository root:
+
+```powershell
+npm test --prefix site
+python -m http.server 8000 --directory _site
+```
+
+Open `http://localhost:8000/`. Node.js 22+ is required for the build. No package install is needed. The build reads `docs/DEMO-SCENARIOS.md` and copies the architecture assets into the ignored `_site/` output folder. It fails if the source scenario numbering/index changes unexpectedly. Use a local HTTP server rather than opening `index.html` directly, since the catalog is fetched as JSON.
+
+The site stores **only checklist step IDs** in the visitor's browser storage. Checkmarks do not deploy, monitor or validate Azure resources and are not evidence of completion. Search, architecture filters and guide selection work without Azure credentials.
+
+Deep links support every documented scenario, including `?scenario=0`, on refresh and browser Back/Forward. Keyboard selection keeps focus on the selected scenario button.
+
+## Publishing
+
+[Scenario Guide Pages](../.github/workflows/scenario-guide-pages.yml) validates pull requests and publishes `_site/` on pushes to `main`. Enable GitHub Pages with **Source: GitHub Actions** in repository settings (if not already enabled). The production URL will be `https://azure-samples.github.io/azure-monitor-lab/`. Branch previews are local; pushing this feature branch does not publish to the production site.
