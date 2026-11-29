@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0078d4">
+  <meta name="description" content="Deploy a connected Azure Monitor lab and explore monitoring, troubleshooting, and response across workloads, AI, and Fabric.">
+  <title>Azure Monitor Lab · Deploy, explore, learn</title>
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#explorer">Skip to scenarios</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="Azure Monitor Lab manual home">
+        <img class="brand-logo" src="./assets/logo.svg" alt="Azure Monitor Lab" width="253" height="60">
+        <small>Interactive field guide</small>
+      </a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="#architecture">Architecture</a>
+        <a href="#explorer">Scenarios</a>
+        <a href="#deploy">Deploy to Azure</a>
+      </nav>
+      <a class="github-link" href="https://github.com/Azure-Samples/azure-monitor-lab/tree/main" target="_blank" rel="noopener noreferrer" aria-label="Open the GitHub repository on the main branch (opens in a new tab)" title="View repository on GitHub · main">
+        <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" width="24" height="24" alt="">
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div>
+        <p class="eyebrow"><span class="live-dot"></span> DEPLOY · EXPLORE · LEARN</p>
+        <h1 id="hero-title">Your hands-on lab for <em>Azure observability.</em></h1>
+        <p class="hero-copy">Deploy a connected Azure Monitor environment, explore its architecture, and experiment with monitoring, troubleshooting, and response—from core workloads to optional AI and Fabric integrations.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#architecture">Explore the architecture <span aria-hidden="true">↘</span></a>
+          <a class="button button-outline" href="#deploy">Deploy your lab</a>
+          <a class="button button-outline" href="#explorer">Browse all scenarios</a>
+        </div>
+        <p class="hero-note">Explore this site without Azure credentials. Deployment runs separately in your own Azure subscription.</p>
+      </div>
+      <div class="hero-graphic" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <span class="hero-node node-a">Workloads</span>
+        <span class="hero-node node-b">Collect</span>
+        <span class="hero-node node-c">Observe</span>
+        <span class="hero-node node-d">Respond</span>
+        <div class="graphic-core"><span class="core-pulse"></span><strong>Azure<br>Monitor</strong></div>
+        <div class="graphic-label">YOUR LAB, CONNECTED</div>
+      </div>
+    </section>
+
+    <section class="deployment-section" id="deploy" aria-labelledby="deployment-title">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><p class="eyebrow">START HERE / DEPLOY TO AZURE</p><h2 id="deployment-title">Three ways to make it your lab.</h2><p>Choose the portal, a scripted deployment, or a progressive workshop. Commands run in PowerShell 7, not in this guide.</p></div>
+          <a class="text-link" href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/README.md#deploy" target="_blank" rel="noopener noreferrer">Full deployment guide ↗ <span class="sr-only">(opens in a new tab)</span></a>
+        </div>
+        <div class="deployment-notice"><strong>Before you deploy</strong><p>These paths create billable Azure resources. Check subscription/tenant permissions, regional availability, quotas and tool prerequisites in the linked guides. Keep credentials in your private local config, never in this page. Optional stages are opt-in and can add costs.</p><a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/COST-GUIDE.md" target="_blank" rel="noopener noreferrer">Review costs and cleanup ↗ <span class="sr-only">(opens in a new tab)</span></a></div>
+        <div class="deployment-grid" role="tablist" aria-label="Deployment method">
+          <button type="button" class="deployment-card" data-deployment-option="portal" id="deployment-tab-portal" role="tab" aria-selected="true" aria-controls="deployment-portal">
+            <span class="deployment-number">OPTION 01 / PORTAL</span>
+            <span class="deployment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01M9 13l3-2 3 2v4H9z"/></svg></span>
+            <span class="deployment-card-title">Deploy to Azure</span>
+            <span class="deployment-card-copy">A guided portal wizard.<br>No local setup needed.</span>
+            <span class="deployment-card-action">View portal steps <span aria-hidden="true">→</span></span>
+          </button>
+          <button type="button" class="deployment-card" data-deployment-option="scripted" id="deployment-tab-scripted" role="tab" aria-selected="false" aria-controls="deployment-scripted" tabindex="-1">
+            <span class="deployment-number">OPTION 02 / SCRIPTED</span>
+            <span class="deployment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 4 3-4 3M13 15h4"/></svg></span>
+            <span class="deployment-card-title">One-shot deployment</span>
+            <span class="deployment-card-copy">Your config. One PowerShell script.<br>The full core lab, ready to explore.</span>
+            <span class="deployment-card-action">View script commands <span aria-hidden="true">→</span></span>
+          </button>
+          <button type="button" class="deployment-card" data-deployment-option="staged" id="deployment-tab-staged" role="tab" aria-selected="false" aria-controls="deployment-staged" tabindex="-1">
+            <span class="deployment-number">OPTION 03 / WORKSHOP</span>
+            <span class="deployment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span>
+            <span class="deployment-card-title">Stage by stage</span>
+            <span class="deployment-card-copy">Build, pause, learn, repeat.<br>Choose Bicep or Terraform.</span>
+            <span class="deployment-card-action">View workshop commands <span aria-hidden="true">→</span></span>
+          </button>
+        </div>
+        <div class="deployment-panels">
+          <section class="deployment-panel" id="deployment-portal" role="tabpanel" aria-labelledby="deployment-tab-portal" tabindex="0">
+            <h3>Deploy through the Azure portal</h3>
+            <p>Check the regional Network Watcher first, then choose your subscription, resource group, region, alert email and VM password in the wizard.</p>
+            <a class="button button-primary portal-deploy" href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure-Samples%2Fazure-monitor-lab%2Fmain%2Finfra%2Fmain.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure-Samples%2Fazure-monitor-lab%2Fmain%2Finfra%2FcreateUiDefinition.json" target="_blank" rel="noopener noreferrer">Deploy to Azure ↗ <span class="sr-only">(opens in a new tab)</span></a>
+            <details class="deployment-details">
+              <summary>Cloud Shell preparation &amp; completion</summary>
+              <p>Use PowerShell in Cloud Shell. Run preparation only if Network Watcher is missing. After the wizard succeeds, run completion with the same tenant, subscription, resource group and prefix.</p>
+              <div data-deployment-commands="portal"></div>
+              <p>Completion is required to publish workloads and finish enabled stages. If AI is enabled, completion starts billable background traffic; keep Cloud Shell open until it finishes, or add <code>-EnableStageAI:$false</code> to skip that traffic. For partial completion, use the recovery guide instead of blindly rerunning setup.</p>
+            </details>
+          </section>
+          <section class="deployment-panel" id="deployment-scripted" role="tabpanel" aria-labelledby="deployment-tab-scripted" tabindex="0" hidden>
+            <h3>One-shot deployment</h3>
+            <p>Deploy the full core lab with the Bicep-based PowerShell wrapper. It syncs your config, runs pre-flight checks, and completes selected setup.</p>
+            <a class="text-link" href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/README.md#option-2-scripted-one-shot-bicep--terraform-full-control" target="_blank" rel="noopener noreferrer">One-shot instructions ↗ <span class="sr-only">(opens in a new tab)</span></a>
+            <details class="deployment-details">
+              <summary>Copy the deployment commands</summary>
+              <p>For a fresh checkout, copy the block below. Fill in <code>basicConfiguration</code> in your private <code>lab.config.json</code>, save it, and close Notepad before continuing. Do not overwrite an existing config. One-shot deploys the core lab regardless of Stage A–E toggles; optional stages remain separate.</p>
+              <div data-deployment-commands="scripted"></div>
+            </details>
+          </section>
+          <section class="deployment-panel" id="deployment-staged" role="tabpanel" aria-labelledby="deployment-tab-staged" tabindex="0" hidden>
+            <h3>Deploy stage by stage</h3>
+            <p>Start with Stage A (foundation), then add workloads, alerts, security and advanced capabilities. Pause and verify each wave before continuing.</p>
+            <details class="deployment-details">
+              <summary>Bicep starter commands</summary>
+              <p>In the same PowerShell 7 session: prepare a fresh checkout, edit and save your private config, then bootstrap inputs and deploy Stage A. Sign in to the configured tenant/subscription with Azure CLI first.</p>
+              <div data-deployment-commands="bicep"></div>
+              <p>Stage A has no Web App or AKS. Continue with the full guide for Stage B onwards and each required completion step; raw Bicep alone is infrastructure-only.</p>
+              <a class="text-link" href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/DEPLOY-BICEP-STEP-BY-STEP.md#5-practical-deployment-commands-stage-by-stage" target="_blank" rel="noopener noreferrer">Continue the Bicep workshop ↗ <span class="sr-only">(opens in a new tab)</span></a>
+            </details>
+            <details class="deployment-details">
+              <summary>Terraform starter commands</summary>
+              <p>Use a fresh checkout and select only Stage A in <code>advancedConfiguration.stageToggles</code> before syncing. Sign in with Azure CLI, then create the resource group and review the plan before approving apply.</p>
+              <div data-deployment-commands="terraform"></div>
+              <p>Enable B, C, D and E one at a time, retaining prerequisite toggles and syncing config before each plan/apply. Completion hooks run automatically. Observability Agent provisioning is Bicep-only; do not mix state ownership. Terraform destroy alone does not remove the lab resources.</p>
+              <a class="text-link" href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md" target="_blank" rel="noopener noreferrer">Continue the Terraform workshop ↗ <span class="sr-only">(opens in a new tab)</span></a>
+            </details>
+          </section>
+        </div>
+        <p class="deployment-status" id="deployment-status" role="status" aria-live="polite"></p>
+        <p class="deployment-followup">After completion, follow <a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/POST-DEPLOYMENT.md" target="_blank" rel="noopener noreferrer">manual scenario setup and partial-completion recovery ↗ <span class="sr-only">(opens in a new tab)</span></a> for the demos you need. This guide never runs commands or validates live deployments.</p>
+      </div>
+    </section>
+
+    <section class="architecture-section" id="architecture" aria-labelledby="architecture-title">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><p class="eyebrow">01 / THE SYSTEM</p><h2 id="architecture-title">Start with the architecture.</h2><p>Select a component to discover its demos. The four lanes follow the <a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/architecture-overview-sre.svg" target="_blank" rel="noopener noreferrer">lab architecture diagram <span class="sr-only">(opens in a new tab)</span></a>.</p></div>
+          <a class="text-link" href="./assets/architecture.svg" target="_blank" rel="noopener noreferrer">View full diagram ↗ <span class="sr-only">(opens in a new tab)</span></a>
+        </div>
+        <div class="architecture-grid" aria-label="Azure Monitor Lab architecture">
+          <div class="lane lane-workloads">
+            <div class="lane-head"><span class="lane-number">01</span><h3>Workloads</h3><span class="lane-symbol" aria-hidden="true">◈</span></div>
+            <p>Where the customer experience begins.</p>
+            <div class="component-list">
+              <button type="button" class="component" data-component="AKS" data-component-lane="workloads"><span class="component-icon">K</span><span>AKS <small>Containers &amp; telemetry</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="VM" data-component-lane="workloads"><span class="component-icon">V</span><span>Virtual machines <small>Linux &amp; Windows</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="App Service" data-component-lane="workloads"><span class="component-icon">A</span><span>App Service <small>Requests &amp; journeys</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="customer" data-component-lane="workloads"><span class="component-icon">C</span><span>Customer app <small>SQL · queue · Functions</small></span><span class="component-arrow">↗</span></button>
+            </div>
+          </div>
+          <div class="lane lane-collection">
+            <div class="lane-head"><span class="lane-number">02</span><h3>Collection &amp; lab operations</h3><span class="lane-symbol" aria-hidden="true">⌁</span></div>
+            <p>Move signals, operate the lab safely.</p>
+            <div class="component-list">
+              <button type="button" class="component" data-component="Control Center" data-component-lane="all"><span class="component-icon">O</span><span>Control Center <small>Traffic &amp; operations</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="DCR" data-component-lane="all"><span class="component-icon">D</span><span>Data collection <small>AMA · DCR · Policy</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Policy" data-component-lane="all"><span class="component-icon">P</span><span>Azure Policy <small>Diagnostic onboarding</small></span><span class="component-arrow">↗</span></button>
+            </div>
+          </div>
+          <div class="lane lane-backplane">
+            <div class="lane-head"><span class="lane-number">03</span><h3>Telemetry backplane</h3><span class="lane-symbol" aria-hidden="true">◎</span></div>
+            <p>Store, correlate and query the evidence.</p>
+            <div class="component-list">
+              <button type="button" class="component" data-component="Log Analytics" data-component-lane="all"><span class="component-icon">L</span><span>Log Analytics <small>Logs &amp; KQL</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Application Insights" data-component-lane="all"><span class="component-icon">I</span><span>Application Insights <small>Requests &amp; traces</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Prometheus" data-component-lane="all"><span class="component-icon">M</span><span>Managed Prometheus <small>Metrics &amp; Grafana</small></span><span class="component-arrow">↗</span></button>
+            </div>
+          </div>
+          <div class="lane lane-response">
+            <div class="lane-head"><span class="lane-number">04</span><h3>Consumption &amp; response</h3><span class="lane-symbol" aria-hidden="true">↗</span></div>
+            <p>Turn telemetry into decisions.</p>
+            <div class="component-list">
+              <button type="button" class="component" data-component="Workbook" data-component-lane="all"><span class="component-icon">W</span><span>Workbooks <small>Health at a glance</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Health Model" data-component-lane="all"><span class="component-icon">H</span><span>Health Models <small>User-flow impact</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="SRE Agent" data-component-lane="all"><span class="component-icon">S</span><span>SRE &amp; AI agents <small>Evidence-led response</small></span><span class="component-arrow">↗</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="fabric-band">
+          <div class="fabric-identity"><span class="fabric-icon">F</span><div><strong>Microsoft Fabric</strong><small>Optional · tenant-scoped workspace outside the Azure resource group</small></div></div>
+          <span class="fabric-flow">Eventstream <span>→</span> Eventhouse <span>→</span> Real-Time Dashboard</span>
+          <button type="button" class="fabric-button" data-lane="fabric">Explore Fabric demos ↗</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="explorer-section wrap" id="explorer" aria-labelledby="explorer-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">02 / THE FIELD GUIDE</p><h2 id="explorer-title">Find your next demo.</h2><p>Browse all numbered scenarios, or open a step-by-step guide for a featured journey.</p></div>
+        <span class="catalog-total">82 scenarios · one connected lab</span>
+      </div>
+      <div class="explorer">
+        <aside class="filters" aria-label="Scenario filters">
+          <div class="filter-heading">EXPLORE BY LANE</div>
+          <div class="lane-filters" role="group" aria-label="Architecture lane">
+            <button type="button" class="filter-button active" data-lane="all" aria-pressed="true"><span class="filter-mark mark-all"></span>All scenarios</button>
+            <button type="button" class="filter-button" data-lane="workloads" aria-pressed="false"><span class="filter-mark mark-workloads"></span>Workloads</button>
+            <button type="button" class="filter-button" data-lane="collection" aria-pressed="false"><span class="filter-mark mark-collection"></span>Collection &amp; operations</button>
+            <button type="button" class="filter-button" data-lane="backplane" aria-pressed="false"><span class="filter-mark mark-backplane"></span>Telemetry backplane</button>
+            <button type="button" class="filter-button" data-lane="response" aria-pressed="false"><span class="filter-mark mark-response"></span>Consumption &amp; response</button>
+            <button type="button" class="filter-button" data-lane="fabric" aria-pressed="false"><span class="filter-mark mark-fabric"></span>Microsoft Fabric <span class="optional-mini">OPT</span></button>
+          </div>
+          <div class="filter-divider"></div>
+          <label class="filter-heading" for="stage-filter">AVAILABILITY</label>
+          <select id="stage-filter">
+            <option value="all">All scenarios</option>
+            <option value="core">Core lab</option>
+            <option value="optional">Optional stages</option>
+          </select>
+          <div class="filter-tip"><strong>Before you begin</strong><p>Optional demos require their own stage, permissions and sometimes billable services. Check each walkthrough before enabling them.</p></div>
+        </aside>
+        <div class="catalog-panel">
+          <label class="search-box" for="scenario-search"><span aria-hidden="true">⌕</span><input id="scenario-search" type="search" placeholder="Search scenarios or services…" autocomplete="off"><span class="sr-only">Search scenarios</span></label>
+          <div class="catalog-meta"><strong id="result-count">Loading scenarios…</strong><span>SELECT A SCENARIO ↓</span></div>
+          <div id="scenario-list" class="scenario-list" role="list" aria-label="Scenarios"></div>
+        </div>
+        <article class="detail-panel" id="scenario-detail" aria-live="polite" aria-label="Selected scenario">
+          <p class="loading">Loading the guide…</p>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><span>Azure Monitor Lab <span class="footer-sep">/</span> Learn by exploring.</span><div><a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/README.md" target="_blank" rel="noopener noreferrer">Repository ↗</a><a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/COST-GUIDE.md" target="_blank" rel="noopener noreferrer">Cost &amp; cleanup ↗</a></div></div></footer>
+</body>
+</html>

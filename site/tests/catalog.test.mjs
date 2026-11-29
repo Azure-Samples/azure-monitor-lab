@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { createCatalog, createDeploymentCommands } from '../scripts/build.mjs';
+import { guides } from '../guides.js';
+
+const source = await readFile(new URL('../../docs/DEMO-SCENARIOS.md', import.meta.url), 'utf8');
+const catalog = createCatalog(source);
+
+test('every documented scenario is addressable and classified', () => {
+  assert.equal(catalog.length, 82);
+  for (const [id, scenario] of catalog.entries()) {
+    assert.equal(scenario.id, id);
+    assert.ok(scenario.title);
+    assert.ok(['workloads', 'collection', 'backplane', 'response', 'fabric'].includes(scenario.lane));
+    assert.match(source, new RegExp(`<a id="s${id}"></a>`));
+  }
+  assert.equal(catalog.find(({ id }) => id === 74).stage, 'Fabric stage');
+  assert.equal(catalog.find(({ id }) => id === 81).stage, 'Health Model Demo stage');
+});
+
+test('curated guides have valid scenario and documentation links', async () => {
+  for (const [key, guide] of Object.entries(guides)) {
+    assert.ok(catalog.some(({ id }) => id === Number(key)));
+    assert.ok(guide.intro && guide.before.length && guide.steps.length && guide.verify && guide.after);
+    for (const step of [...guide.before, ...guide.steps]) assert.ok(step.trim());
+    for (const doc of guide.docs) {
+      assert.match(doc.href, /^https:\/\/github\.com\/Azure-Samples\/azure-monitor-lab\/blob\/main\//);
+      const relativePath = doc.href.split('/blob/main/')[1].split('#')[0];
+      await assert.doesNotReject(readFile(new URL(`../../${relativePath}`, import.meta.url)));
+    }
+  }
+});
+
+test('build emits matching catalog for Pages', async () => {
+  const built = JSON.parse(await readFile(new URL('../../_site/catalog.json', import.meta.url), 'utf8'));
+  assert.deepEqual(built, catalog);
+});
+
+const [readme, bicep, terraform, html] = await Promise.all([
+  readFile(new URL('../../README.md', import.meta.url), 'utf8'),
+  readFile(new URL('../../docs/DEPLOY-BICEP-STEP-BY-STEP.md', import.meta.url), 'utf8'),
+  readFile(new URL('../../docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md', import.meta.url), 'utf8'),
+  readFile(new URL('../../_site/index.html', import.meta.url), 'utf8')
+]);
+const commands = createDeploymentCommands(readme, bicep, terraform);
+
+test('deployment UI includes every documented starter command with its own copy target', () => {
+  assert.equal((html.match(/data-deployment-option=/g) ?? []).length, 3);
+  const decode = (value) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => ({
+    amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'"
+  })[entity]);
+  for (const [route, blocks] of Object.entries(commands)) {
+    for (const [index, { command }] of blocks.entries()) {
+      const id = `deploy-${route}-${index}`;
+      const code = html.match(new RegExp(`<code id="${id}">([\\s\\S]*?)</code>`));
+      assert.ok(code, `Missing command block ${id}`);
+      assert.equal(decode(code[1]), command);
+      assert.match(html, new RegExp(`data-copy-command="${id}"`));
+    }
+  }
+  assert.doesNotMatch(html, /data-deployment-commands=/);
+  assert.match(commands.portal[1].command, /post-cloud-shell-deploy\.ps1 -TenantId/);
+  assert.match(commands.bicep[1].command, /Subscription or tenant mismatch/);
+  assert.match(commands.bicep[2].command, /--confirm-with-what-if/);
+  assert.match(commands.terraform[1].command, /Subscription or tenant mismatch/);
+  assert.match(commands.terraform[2].command, /terraform -chdir=terraform apply -var-file stages\.tfvars/);
+});
+
+test('portal deployment opens the exact README wizard, including its UI definition', () => {
+  const url = readme.match(/\]\((https:\/\/portal\.azure\.com\/#create\/[^)]+)\)/)?.[1];
+  assert.ok(url);
+  const link = html.match(/<a class="button button-primary portal-deploy" ([^>]+)>/);
+  assert.ok(link);
+  assert.ok(link[1].includes(`href="${url}"`));
+  assert.match(link[1], /target="_blank" rel="noopener noreferrer"/);
+});
+
+test('deployment tiles control separate command panels with only the portal initially shown', () => {
+  const tiles = [...html.matchAll(/<button [^>]*data-deployment-option="([^"]+)"[^>]*>/g)];
+  assert.equal(tiles.length, 3);
+  for (const [, route] of tiles) {
+    const tile = tiles.find((match) => match[1] === route)[0];
+    assert.match(tile, /role="tab"/);
+    assert.ok(tile.includes(`aria-controls="deployment-${route}"`));
+    assert.ok(tile.includes(`aria-selected="${route === 'portal'}"`));
+    const panel = html.match(new RegExp(`<section [^>]*id="deployment-${route}"[^>]*>`));
+    assert.ok(panel);
+    assert.match(panel[0], /role="tabpanel"/);
+    assert.ok(panel[0].includes(`aria-labelledby="deployment-tab-${route}"`));
+    assert.equal(/\bhidden\b/.test(panel[0]), route !== 'portal');
+  }
+});
+
+test('header embeds the official SVG so the wordmark can override its dark-mode fill', async () => {
+  const logo = await readFile(new URL('../../docs/azure-monitor-lab-logo.svg', import.meta.url), 'utf8');
+  assert.ok(html.includes(logo.replace('<svg ', '<svg class="brand-logo" ')));
+  assert.doesNotMatch(html, /<img class="brand-logo"/);
+});
+
+test('header GitHub logo opens the main branch with an accessible, safe external link', () => {
+  const header = html.match(/<header[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header);
+  const link = header.match(/<a class="github-link" ([^>]+)>([\s\S]*?)<\/a>/);
+  assert.ok(link);
+  assert.match(link[1], /href="https:\/\/github\.com\/Azure-Samples\/azure-monitor-lab\/tree\/main"/);
+  assert.match(link[1], /target="_blank" rel="noopener noreferrer"/);
+  assert.match(link[1], /aria-label="[^"]+main branch[^"]+"/);
+  assert.match(link[2], /<img [^>]*src="https:\/\/github\.githubassets\.com\/[^"]+GitHub-Mark\.png"/);
+});
+
+test('deployment documentation drift fails the build instead of publishing incomplete instructions', () => {
+  assert.throws(() => createDeploymentCommands(readme.replace('### Option 1:', '### Portal:'), bicep, terraform),
+    /Deployment guide section missing/);
+  assert.throws(() => createDeploymentCommands(readme, bicep, terraform.replace(/(### Step 4 - Init\r?\n\r?\n)```powershell/, '$1```text')),
+    /Deployment commands changed/);
+});
