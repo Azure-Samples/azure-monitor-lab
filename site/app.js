@@ -182,6 +182,47 @@ detail.addEventListener('click', async (event) => {
     }
   }
 });
+const deploymentTabs = [...document.querySelectorAll('[data-deployment-option]')];
+function selectDeployment(tab) {
+  deploymentTabs.forEach((button) => {
+    const selected = button === tab;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+  });
+  document.querySelector('#deployment-status').textContent = '';
+}
+document.querySelector('.deployment-grid').addEventListener('click', (event) => {
+  const tab = event.target.closest('[data-deployment-option]');
+  if (tab) selectDeployment(tab);
+});
+document.querySelector('.deployment-grid').addEventListener('keydown', (event) => {
+  const tab = event.target.closest('[data-deployment-option]');
+  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const index = deploymentTabs.indexOf(tab);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? deploymentTabs.length - 1 :
+    (index + (event.key === 'ArrowRight' ? 1 : -1) + deploymentTabs.length) % deploymentTabs.length;
+  selectDeployment(deploymentTabs[next]);
+  deploymentTabs[next].focus();
+});
+document.querySelector('#deploy').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-copy-command]');
+  if (!button) return;
+  const status = document.querySelector('#deployment-status');
+  const code = document.getElementById(button.dataset.copyCommand);
+  button.disabled = true;
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    button.textContent = 'Copied!';
+    status.textContent = `Commands copied: ${code.closest('.command-block').querySelector('h4').textContent}`;
+  } catch {
+    button.textContent = 'Copy unavailable';
+    status.textContent = 'Could not copy commands. Select and copy the code manually; clipboard access requires HTTPS or localhost and browser permission.';
+  } finally {
+    button.disabled = false;
+  }
+});
 window.addEventListener('popstate', () => {
   state.selected = Number(new URLSearchParams(location.search).get('scenario')) || 1;
   state.lane = 'all';

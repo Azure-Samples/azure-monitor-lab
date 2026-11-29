@@ -2,6 +2,12 @@
 
 Static, read-only companion to the [lab README](../README.md) and [numbered scenarios](../docs/DEMO-SCENARIOS.md). The architecture browser uses the same four lanes and separate Fabric workspace band as the README diagram. Six representative scenarios have shorter guided checklists; all 82 numbered scenarios link to their full walkthroughs in the repository. The source walkthroughs remain authoritative for prerequisites, commands, safety and recovery.
 
+The **Deploy to Azure** section presents the README's three deployment choices as equal rounded tiles: portal (including Network Watcher preparation and required Cloud Shell completion), scripted one-shot, and a staged Bicep/Terraform workshop starting at Stage A. Select a tile to show its commands in the full-width panel below; keyboard users can switch with Left/Right, Home and End. The portal button opens the published `main` wizard. Expand each command panel to copy its PowerShell commands; clipboard access requires HTTPS or localhost and browser permission. A visible message explains how to copy manually if access fails. Commands are never executed by the site.
+
+The blue theme uses the repository's [Azure Monitor Lab logo](../docs/azure-monitor-lab-logo.svg). Deployment commands are extracted at build time from the README and the [Bicep](../docs/DEPLOY-BICEP-STEP-BY-STEP.md) / [Terraform](../docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md) guides, not maintained as separate snippets. The build fails if the expected sections or command-block counts change; update the extraction and UI instructions alongside those guides.
+
+The header embeds the original SVG so its wordmark stays dark against the white header, even when the browser prefers dark mode. The shared logo asset is unchanged. Motion is limited to small hover lifts, arrow/icon movement, a brief panel entrance and a one-time hero pulse; reduced-motion preferences disable animations and movement.
+
 ## Run locally
 
 From the repository root:

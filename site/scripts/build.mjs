@@ -71,12 +71,68 @@ export function createCatalog(markdown) {
   return scenarios;
 }
 
+function commandBlocks(markdown, start, end, expected) {
+  const from = markdown.indexOf(start);
+  const to = markdown.indexOf(end, from + start.length);
+  if (from < 0 || to < 0) throw new Error(`Deployment guide section missing: ${start}`);
+  const blocks = [...markdown.slice(from, to).matchAll(/```powershell\r?\n([\s\S]*?)\r?\n```/g)]
+    .map((match) => match[1].replace(/\r\n/g, '\n'));
+  if (blocks.length !== expected) throw new Error(`Deployment commands changed in ${start}; update the site before publishing.`);
+  return blocks;
+}
+
+export function createDeploymentCommands(readme, bicep, terraform) {
+  const portal = commandBlocks(readme, '### Option 1:', '### Option 2:', 2);
+  const scripted = commandBlocks(readme, '### Option 2:', '<details>', 1);
+  const staged = commandBlocks(bicep, '### Clone the repository', '### Stage B deploy', 4);
+  const tf = commandBlocks(terraform, '### Step 2 -', '### Step 6 -', 4);
+  return {
+    portal: [
+      { label: '1. Prepare missing Network Watcher', command: portal[0] },
+      { label: '2. Complete the portal deployment', command: portal[1] }
+    ],
+    scripted: [{ label: 'Clone, configure and deploy', command: scripted[0] }],
+    bicep: [
+      { label: '1. Prepare, then edit lab.config.json in your editor', command: `${staged[0]}\n${staged[1]}` },
+      { label: '2. Bootstrap stage inputs after saving config', command: staged[2] },
+      { label: '3. Preview and deploy Stage A', command: staged[3] }
+    ],
+    terraform: [
+      { label: '1. Prepare, select only Stage A, save and sync config', command: `${staged[0]}\n${tf[0]}` },
+      { label: '2. Verify the Azure account and create the resource group', command: tf[1] },
+      { label: '3. Initialize, validate, plan and apply Stage A', command: `${tf[2]}\n${tf[3]}` }
+    ]
+  };
+}
+
+const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[character]);
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const catalog = createCatalog(await readFile(source, 'utf8'));
+  const [markdown, readme, bicep, terraform, template, logo] = await Promise.all([
+    readFile(source, 'utf8'),
+    readFile(path.join(root, 'README.md'), 'utf8'),
+    readFile(path.join(root, 'docs', 'DEPLOY-BICEP-STEP-BY-STEP.md'), 'utf8'),
+    readFile(path.join(root, 'docs', 'DEPLOY-TERRAFORM-STEP-BY-STEP.md'), 'utf8'),
+    readFile(path.join(root, 'site', 'index.html'), 'utf8'),
+    readFile(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), 'utf8')
+  ]);
+  const catalog = createCatalog(markdown);
+  const commands = createDeploymentCommands(readme, bicep, terraform);
+  const html = template.replace(/<img class="brand-logo"[^>]+>/, () => logo.replace('<svg ', '<svg class="brand-logo" '))
+    .replace(/<div data-deployment-commands="(portal|scripted|bicep|terraform)"><\/div>/g, (_, route) =>
+    commands[route].map(({ label, command }, index) => {
+      const id = `deploy-${route}-${index}`;
+      return `<div class="command-block"><div class="command-heading"><h4>${escapeHtml(label)}</h4>
+        <button type="button" data-copy-command="${id}" aria-label="${escapeHtml(`Copy commands: ${label}`)}">Copy commands</button></div>
+        <pre tabindex="0" aria-label="${escapeHtml(label)}"><code id="${id}">${escapeHtml(command)}</code></pre></div>`;
+    }).join('\n'));
   await rm(output, { recursive: true, force: true });
   await mkdir(path.join(output, 'assets'), { recursive: true });
   await Promise.all([
-    ...['index.html', 'styles.css', 'app.js', 'guides.js'].map((file) => cp(path.join(root, 'site', file), path.join(output, file))),
+    ...['styles.css', 'app.js', 'guides.js'].map((file) => cp(path.join(root, 'site', file), path.join(output, file))),
+    writeFile(path.join(output, 'index.html'), html),
     cp(path.join(root, 'docs', 'architecture-overview-sre.svg'), path.join(output, 'assets', 'architecture.svg')),
     cp(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), path.join(output, 'assets', 'logo.svg')),
     writeFile(path.join(output, 'catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`)
