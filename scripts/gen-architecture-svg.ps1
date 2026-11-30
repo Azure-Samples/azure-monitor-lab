@@ -21,6 +21,7 @@ $iconPaths = @{
   net      = 'networking/Virtual_Networks.svg'
   ama      = 'general/Input_Output.svg'
   otel     = 'local:OpenTelemetry.png'
+  pipeline = 'local:azure/03585-icon-service-Azure-Monitor-Pipeline.svg'
   flow     = 'networking/Network_Watcher.svg'
   pol      = 'management_governance/Policy.svg'
   law      = 'management_governance/Log_Analytics_Workspaces.svg'
@@ -99,10 +100,11 @@ $nodes = [ordered]@{
 
   AMA   = @{ col = 'COL';  i = 0; lines = @('Azure Monitor Agent','DCRs · DCE'); icons = @('ama') }
   OTEL  = @{ col = 'COL';  i = 1; lines = @('OpenTelemetry','Standalone VM metrics via AMA'); icons = @('otel') }
-  FLOW  = @{ col = 'COL';  i = 2; lines = @('NSG Flow Logs');                   icons = @('flow') }
-  POL   = @{ col = 'COL';  i = 3; lines = @('Diag Settings via','Policy (DINE)'); icons = @('pol') }
-  ACR   = @{ col = 'COL';  i = 4; lines = @('Container Registry (ACR)','digest-pinned runner image'); icons = @('acr') }
-  JOB   = @{ col = 'COL';  i = 5; lines = @('Container Apps Job','approved lab operations'); icons = @('job') }
+  PIPELINE = @{ col = 'COL'; i = 2; lines = @('Azure Monitor Pipeline','Visual only · no scenarios yet'); icons = @('pipeline') }
+  FLOW  = @{ col = 'COL';  i = 3; lines = @('VNet Flow Logs');                  icons = @('flow') }
+  POL   = @{ col = 'COL';  i = 4; lines = @('Diag Settings via','Policy (DINE)'); icons = @('pol') }
+  ACR   = @{ col = 'COL';  i = 5; lines = @('Container Registry (ACR)','digest-pinned runner image'); icons = @('acr') }
+  JOB   = @{ col = 'COL';  i = 6; lines = @('Container Apps Job','approved lab operations'); icons = @('job') }
 
   LAW   = @{ col = 'DATA'; i = 0; lines = @('Log Analytics','central');         icons = @('law') }
   LAWAI  = @{ col = 'DATA'; i = 1; lines = @('Log Analytics','App Insights');     icons = @('law') }
@@ -148,7 +150,7 @@ function Esc($s)     { $s -replace '&','&amp;' -replace '<','&lt;' -replace '>',
 $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 $W $H' font-family='Segoe UI, Helvetica, Arial, sans-serif' role='img' aria-labelledby='architecture-title architecture-description'>")
 [void]$sb.AppendLine("<title id='architecture-title'>Azure Monitor Lab architecture</title>")
-[void]$sb.AppendLine("<desc id='architecture-description'>Azure Monitor retains operational logs, metrics, and traces from VMs, AKS, the Control Center, and the customer application (App Service, Service Bus, Function App, SQL Database). OpenTelemetry VM metrics, Observability Agent issues, SRE Agent, and Copilot CLI share this operational monitoring architecture. ACR supplies the approved Container Apps Job image. Fabric F2 capacity is an Azure resource; outside the resource group, Eventstream consumes the diagnostic Event Hub into Eventhouse and KQL for a guided Real-Time Dashboard. Azure Monitor mirroring (preview) also exposes central Log Analytics Delta Lake tables through read-only OneLake shortcuts in Fabric. Data stays in Azure Monitor storage; no copy is created in Fabric.</desc>")
+[void]$sb.AppendLine("<desc id='architecture-description'>Azure Monitor retains operational logs, metrics, and traces from VMs, AKS, the Control Center, and the customer application (App Service, Service Bus, Function App, SQL Database). OpenTelemetry VM metrics, Observability Agent issues, SRE Agent, and Copilot CLI share this operational monitoring architecture. Azure Monitor Pipeline is a visual reference only, without scenarios or connections. ACR supplies the approved Container Apps Job image. Fabric F2 capacity is an Azure resource; outside the resource group, Eventstream consumes the diagnostic Event Hub into Eventhouse and KQL for a guided Real-Time Dashboard. Azure Monitor mirroring (preview) also exposes central Log Analytics Delta Lake tables through read-only OneLake shortcuts in Fabric. Data stays in Azure Monitor storage; no copy is created in Fabric.</desc>")
 [void]$sb.AppendLine("<rect x='0' y='0' width='$W' height='$H' rx='18' fill='#F1F3F8'/>")
 [void]$sb.AppendLine("<text x='$($W/2)' y='50' fill='#2D4770' font-size='32' font-weight='600' text-anchor='middle'>Azure Monitor Lab</text>")
 [void]$sb.AppendLine("<text x='$($W/2)' y='77' fill='#52627A' font-size='14' text-anchor='middle'>rg-azure-monitor-lab · northeurope</text>")

@@ -96,7 +96,7 @@ test('portal deployment opens the exact README wizard, including its UI definiti
 });
 
 test('architecture components replace letter placeholders with labeled decorative icons', () => {
-  const components = [...html.matchAll(/<(button|a) [^>]*data-architecture-node="([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g)];
+  const components = [...html.matchAll(/<(button|a|div) [^>]*data-architecture-node="([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g)];
   assert.ok(components.length);
   for (const [, , name, body] of components) {
     assert.match(body, /<span class="component-icon[^"]*" aria-hidden="true"><img /, name);
@@ -148,6 +148,26 @@ test('architecture cards select documented scenarios or explicitly labeled setup
     const doc = await readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
     if (anchor) assert.ok(doc.includes(`id="${anchor}"`), `${node}: missing documentation anchor`);
   }
+});
+
+test('Pipeline is a visual-only collection card with the same logo as the README diagram', async () => {
+  const collection = html.match(/<div class="lane lane-collection">([\s\S]*?)<div class="lane lane-backplane">/)?.[1];
+  assert.ok(collection);
+  const card = collection.match(/<div class="component component-static" data-architecture-node="PIPELINE"([^>]*)>([\s\S]*?)<\/div>/);
+  assert.ok(card);
+  assert.doesNotMatch(card[1], /\b(?:data-component|data-scenarios|tabindex|role|onclick)=/);
+  assert.match(card[2], /Azure Monitor Pipeline/);
+  assert.match(card[2], /no scenarios yet/);
+  assert.doesNotMatch(card[2], /component-arrow/);
+  assert.ok(architectureConnections.every((edge) => !edge.includes('PIPELINE')));
+  const reference = await readFile(new URL('../../docs/architecture-overview-sre.svg', import.meta.url), 'utf8');
+  const node = reference.match(/<g id='node-PIPELINE'>([\s\S]*?)<\/g>/)?.[1];
+  assert.ok(node);
+  assert.match(node, /no scenarios yet/);
+  const encoded = node.match(/href='data:image\/svg\+xml;base64,([^']+)'/)?.[1];
+  assert.ok(encoded);
+  const icon = await readFile(new URL('../../docs/icons/azure/03585-icon-service-Azure-Monitor-Pipeline.svg', import.meta.url));
+  assert.deepEqual(Buffer.from(encoded, 'base64'), icon);
 });
 
 test('connection routing ends at card boundaries and takes workspace routes outside headings', () => {
