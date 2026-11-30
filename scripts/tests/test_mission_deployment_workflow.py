@@ -85,6 +85,14 @@ class InspectionTests(unittest.TestCase):
         self.assertIn("if: inputs.check_only && inputs.inspect_only", workflow)
         self.assertIn("properties.outputs.appInsightsName.value", workflow)
 
+    def test_bsv2_profile_matches_in_preflight_and_deployment(self):
+        workflow = WORKFLOW.read_text()
+        profile = (
+            "@{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = "
+            "'Standard_D4as_v5'; VmssSize = 'Standard_B2s_v2' }"
+        )
+        self.assertEqual(workflow.count(profile), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
