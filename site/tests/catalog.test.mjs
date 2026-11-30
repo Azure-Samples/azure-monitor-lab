@@ -115,6 +115,14 @@ test('header embeds the official SVG so the wordmark can override its dark-mode 
   assert.doesNotMatch(html, /<img class="brand-logo"/);
 });
 
+test('animated hero has an accessible pause control outside its decorative content', () => {
+  const hero = html.match(/<div class="hero-graphic motion-paused">([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(hero);
+  assert.match(hero, /id="hero-visual" aria-hidden="true"/);
+  assert.match(hero, /<\/div>\s*<button type="button" class="hero-motion-toggle" id="hero-motion-toggle" aria-controls="hero-visual" hidden>Pause animation<\/button>/);
+  assert.equal((hero.match(/pathLength="100"/g) ?? []).length, 4);
+});
+
 test('header GitHub logo opens the main branch with an accessible, safe external link', () => {
   const header = html.match(/<header[\s\S]*?<\/header>/)?.[0];
   assert.ok(header);

@@ -6,7 +6,7 @@ The **Deploy to Azure** section presents the README's three deployment choices a
 
 The blue theme uses the repository's [Azure Monitor Lab logo](../docs/azure-monitor-lab-logo.svg). Deployment commands are extracted at build time from the README and the [Bicep](../docs/DEPLOY-BICEP-STEP-BY-STEP.md) / [Terraform](../docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md) guides, not maintained as separate snippets. The build fails if the expected sections or command-block counts change; update the extraction and UI instructions alongside those guides.
 
-The header embeds the original SVG so its wordmark stays dark against the white header, even when the browser prefers dark mode. The shared logo asset is unchanged. Motion is limited to small hover lifts, arrow/icon movement, a brief panel entrance and a one-time hero pulse; reduced-motion preferences disable animations and movement.
+The header embeds the original SVG so its wordmark stays dark against the white header, even when the browser prefers dark mode. The shared logo asset is unchanged. The hero illustration has flowing telemetry signals, orbiting satellites, gently drifting labels and pulsing rings. Its pause/resume control freezes the animation without resetting it; reduced-motion preferences disable movement and are respected when changed while the page is open. Without JavaScript the illustration stays static. These signals are decorative, not live Azure telemetry. Other motion remains limited to small hover lifts, arrow/icon movement and a brief panel entrance.
 
 The top-right GitHub logo links explicitly to the repository's `main` branch in a new tab. The mark is served from GitHub's official asset host; the link remains keyboard-accessible and labeled even if the image is unavailable.
 

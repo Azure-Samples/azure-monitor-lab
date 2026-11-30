@@ -43,14 +43,37 @@
         </div>
         <p class="hero-note">Explore this site without Azure credentials. Deployment runs separately in your own Azure subscription.</p>
       </div>
-      <div class="hero-graphic" aria-hidden="true">
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <span class="hero-node node-a">Workloads</span>
-        <span class="hero-node node-b">Collect</span>
-        <span class="hero-node node-c">Observe</span>
-        <span class="hero-node node-d">Respond</span>
-        <div class="graphic-core"><span class="core-pulse"></span><strong>Azure<br>Monitor</strong></div>
-        <div class="graphic-label">YOUR LAB, CONNECTED</div>
+      <div class="hero-graphic motion-paused">
+        <div class="hero-visual" id="hero-visual" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="orbit-runner orbit-one"><div class="orbit-spinner"><span class="orbit-satellite"></span></div></div>
+          <div class="orbit-runner orbit-two"><div class="orbit-spinner"><span class="orbit-satellite"></span></div></div>
+          <svg class="signal-network" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+            <g class="signal-wires">
+              <path d="M17 18C30 18 32 47 50 47"/>
+              <path d="M82 18C70 18 68 47 50 47"/>
+              <path d="M50 47C32 47 30 77 16 77"/>
+              <path d="M50 47C68 47 70 77 83 77"/>
+            </g>
+            <g class="signal-packets">
+              <path class="packet-a" pathLength="100" d="M17 18C30 18 32 47 50 47"/>
+              <path class="packet-b" pathLength="100" d="M82 18C70 18 68 47 50 47"/>
+              <path class="packet-c" pathLength="100" d="M50 47C32 47 30 77 16 77"/>
+              <path class="packet-d" pathLength="100" d="M50 47C68 47 70 77 83 77"/>
+            </g>
+          </svg>
+          <span class="hero-node node-a">Workloads</span>
+          <span class="hero-node node-b">Collect</span>
+          <span class="hero-node node-c">Observe</span>
+          <span class="hero-node node-d">Respond</span>
+          <div class="graphic-core">
+            <span class="core-glow"></span><span class="core-pulse"></span>
+            <span class="signal-ripple"></span><span class="signal-ripple ripple-delayed"></span>
+            <strong>Azure<br>Monitor</strong>
+          </div>
+          <div class="graphic-label">YOUR LAB, CONNECTED</div>
+        </div>
+        <button type="button" class="hero-motion-toggle" id="hero-motion-toggle" aria-controls="hero-visual" hidden>Pause animation</button>
       </div>
     </section>
 
