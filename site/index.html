@@ -159,20 +159,17 @@
           </article>
           <article class="lifecycle-card">
             <p class="deployment-number">02 / CLEAN UP YOUR LAB</p>
-            <h3>Teardown, with confirmation.</h3>
+            <h3>Delete the lab when finished.</h3>
             <p>Use PowerShell 7 and Azure CLI from the repository checkout for your deployed lab. The commands are copied only—this page never runs cleanup.</p>
-            <div class="lifecycle-warning"><strong>Destructive: review the entire cleanup plan.</strong> Teardown deletes the lab resource group and approved matching auxiliary groups, including their data. Select the exact tenant, subscription and resource group; approve only after reviewing every listed group and tenant artifact.</div>
-            <details class="deployment-details">
-              <summary>Copy teardown and verification commands</summary>
-              <div data-cleanup-commands></div>
-              <p>The first block intentionally omits <code>-Yes</code>; type <code>DELETE</code> only after reviewing the script's plan. Use the same PowerShell session for verification. Deletion is asynchronous: wait for <code>false</code> for the lab group and every additional group printed by teardown. Errors are not proof of deletion.</p>
-            </details>
+            <div class="lifecycle-warning"><strong>Destructive: deletes your lab.</strong> Teardown deletes the lab resource group and matching auxiliary groups, including their data. <code>-Yes</code> skips confirmation. Check the intended Azure subscription and resource group before running.</div>
+            <div data-cleanup-commands></div>
+            <p>Deletion is asynchronous. Teardown prints verification commands; wait for <code>false</code> for every listed group. Errors are not proof of deletion.</p>
             <ul class="lifecycle-list">
               <li><strong>Shared resources:</strong> <code>NetworkWatcherRG</code> is preserved by default. Do not delete it just to remove the lab.</li>
               <li><strong>Recovery:</strong> normal soft-delete recovery remains enabled; names may stay reserved until retention expires. Permanent purge is a separate destructive opt-in.</li>
               <li><strong>Terraform &amp; Fabric:</strong> <code>terraform destroy</code> alone does not remove the deployed lab resources or Fabric workspace items. Review tenant cleanup and ownership-preservation warnings in the teardown output.</li>
             </ul>
-            <a class="text-link" href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/scripts/README.md#interactive-teardown-and-verification" target="_blank" rel="noopener noreferrer">Cleanup reference and optional lifecycle steps ↗ <span class="sr-only">(opens in a new tab)</span></a>
+            <a class="text-link" href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/scripts/README.md#cleanup" target="_blank" rel="noopener noreferrer">Cleanup reference and optional lifecycle steps ↗ <span class="sr-only">(opens in a new tab)</span></a>
           </article>
         </div>
         <p class="deployment-status" id="lifecycle-status" role="status" aria-live="polite" data-command-status></p>
