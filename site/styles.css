@@ -137,7 +137,7 @@ h1 em{font-style:normal;color:#0078d4}
 .lane>p{position:relative;z-index:2;font-size:12px;color:#64778c;margin:10px 0 18px;min-height:28px}
 .component-list{display:grid;gap:8px}
 .component{position:relative;z-index:2;width:100%;display:flex;align-items:center;gap:10px;text-align:left;text-decoration:none;background:#fff;border:1px solid #e7ecf2;border-radius:8px;padding:11px 9px;min-height:61px;color:#24374b;font-weight:700;font-size:12px;transition:transform .15s,box-shadow .15s,border-color .15s}
-.component:hover{transform:translateY(-2px);border-color:#8bbef0;box-shadow:0 8px 18px #23425d12}
+.component:where(button,a):hover{transform:translateY(-2px);border-color:#8bbef0;box-shadow:0 8px 18px #23425d12}
 .component-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid #c3daf4;border-radius:11px;background:linear-gradient(145deg,#f3f9ff,#e1eeff)}
 .component-icon img,.fabric-icon img{display:block;object-fit:contain}
 .component>span:nth-child(2){min-width:0}
