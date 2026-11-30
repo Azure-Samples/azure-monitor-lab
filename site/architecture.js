@@ -106,6 +106,7 @@ export function initialiseArchitecture() {
       path.dataset.from === selected || path.dataset.to === selected));
   }
   nodes.forEach((node, id) => {
+    if (!node.matches('button, a')) return;
     node.addEventListener('pointerenter', () => { hovered = id; highlightConnections(); });
     node.addEventListener('pointerleave', () => { hovered = null; highlightConnections(); });
     node.addEventListener('focus', () => { focused = id; highlightConnections(); });
