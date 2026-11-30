@@ -539,6 +539,45 @@ The Control Center's [Lab Operations tab](../workloads/webapp/LAB-OPERATIONS.md)
 
 [teardown.ps1](teardown.ps1) is destructive. It lists matching resource groups and verified lab-owned Entra identity IDs before deletion. Normal Azure soft-delete recovery is preserved unless you explicitly add `-PurgeSoftDeletedResources`. The `-Yes` switch only skips confirmation; it never enables permanent cleanup on its own. Without `-Yes`, type `DELETE` to approve the displayed plan, including permanent-resource cleanup only when explicitly selected. Nested deletions do not ask again after approval. On Windows MSI Azure CLI installations, teardown applies a process-local Python filter for only the known `monitor-control-service` extension's `_create.py` invalid `\s` escape warning and its sample command. Installed files are unchanged; other CLI diagnostics, streams, and exit codes are preserved. Legacy Entra ownership warnings remain visible.
 
+### Interactive teardown and verification
+
+Run from the repository root in the same PowerShell 7 session, using the checkout and private target configuration for the lab you deployed. Select the tenant, subscription and exact resource group explicitly. The guard below refuses a conflicting local `.azure-target.json`, because teardown uses that file to select its subscription.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$tenantId = Read-Host 'Tenant ID'
+$subscriptionId = Read-Host 'Subscription ID'
+$rg = Read-Host 'Exact lab resource group name'
+if ([string]::IsNullOrWhiteSpace($rg)) { throw 'Resource group name is required.' }
+az login --tenant $tenantId --use-device-code --output none
+az account set --subscription $subscriptionId
+$active = az account show --query '{id:id,tenantId:tenantId}' --output json | ConvertFrom-Json
+if ($active.id -ine $subscriptionId -or $active.tenantId -ine $tenantId) {
+    throw 'Subscription or tenant mismatch. Stop before cleanup.'
+}
+if (Test-Path -LiteralPath ./.azure-target.json) {
+    $target = Get-Content -LiteralPath ./.azure-target.json -Raw | ConvertFrom-Json
+    if ($target.expectedSubscriptionId -ine $subscriptionId -or $target.expectedTenantId -ine $tenantId) {
+        throw 'Local target configuration does not match the selected lab. Stop before cleanup.'
+    }
+}
+az group show --subscription $subscriptionId --name $rg --query '{name:name,location:location}' --output table
+./scripts/teardown.ps1 -ResourceGroup $rg
+```
+
+Review **every resource group and tenant artifact** in the displayed cleanup plan before typing `DELETE`. The command intentionally omits `-Yes`, shared Network Watcher deletion and permanent purge. It deletes the lab group and approved matching auxiliary groups; Azure Monitor-managed groups are removed through their owning workspaces, never by direct group deletion.
+
+If direct data collection endpoint deletion fails, teardown retains the CLI diagnostic as a warning and continues to workspace/resource-group cascade cleanup. Native-command error handling is relaxed only for that tolerated operation and restored afterwards; group deletion failures still block subsequent cleanup.
+
+Group deletion is asynchronous. In the same session, check the lab group:
+
+```powershell
+az group exists --subscription $subscriptionId --name $rg
+```
+
+Wait for `false`, and check every additional group printed by teardown as well. A CLI error is not proof of absence. Review the script's tenant/Fabric cleanup output and any ownership-preservation warnings before assuming all charges have stopped.
+
 ### Permanent cleanup for same-name redeployment
 
 Normal teardown preserves Azure's soft-delete recovery policies and does not request deleted-resource inventories or purge permissions. To release reserved names, explicitly add `-PurgeSoftDeletedResources`:

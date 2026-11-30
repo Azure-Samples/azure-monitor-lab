@@ -10,6 +10,8 @@ The header embeds the original SVG so its wordmark stays dark against the white 
 
 The top-right GitHub logo links explicitly to the repository's `main` branch in a new tab. The mark is served from GitHub's official asset host; the link remains keyboard-accessible and labeled even if the image is unavailable.
 
+**Costs & cleanup**, immediately after deployment, explains the bill's main drivers, links to the pricing calculator and actual Cost Analysis, and distinguishes stopping from deleting resources. The historical estimate and price-reference date come from the README and [cost guide](../docs/COST-GUIDE.md); they are not current quotes. Copyable cleanup blocks come from [interactive teardown and verification](../scripts/README.md#interactive-teardown-and-verification), explicitly select the lab target, retain the script's `DELETE` confirmation, and include asynchronous deletion verification. Copying never executes commands. Shared Network Watcher deletion and permanent purge are not enabled by these examples.
+
 ## Run locally
 
 From the repository root:

@@ -209,10 +209,10 @@ document.querySelector('.deployment-grid').addEventListener('keydown', (event) =
   selectDeployment(deploymentTabs[next]);
   deploymentTabs[next].focus();
 });
-document.querySelector('#deploy').addEventListener('click', async (event) => {
+document.querySelectorAll('[data-command-section]').forEach((section) => section.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-copy-command]');
   if (!button) return;
-  const status = document.querySelector('#deployment-status');
+  const status = section.querySelector('[data-command-status]');
   const code = document.getElementById(button.dataset.copyCommand);
   button.disabled = true;
   try {
@@ -225,7 +225,7 @@ document.querySelector('#deploy').addEventListener('click', async (event) => {
   } finally {
     button.disabled = false;
   }
-});
+}));
 window.addEventListener('popstate', () => {
   state.selected = scenarioIdFromSearch(location.search, state.scenarios);
   state.lane = 'all';

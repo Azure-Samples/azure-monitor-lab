@@ -109,25 +109,50 @@ const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character]);
 
+export function createLifecycleContent(readme, costGuide, scriptsReadme) {
+  const estimate = readme.match(/^> \*\*Ballpark:\*\* (.+)$/m)?.[1]?.trim();
+  const priceCheckDate = costGuide.match(/\*\*Price check date:\*\* ([^\r\n]+)/)?.[1]?.trim();
+  if (!estimate || !priceCheckDate) throw new Error('Cost planning reference changed; update the site before publishing.');
+  const cleanup = commandBlocks(scriptsReadme, '### Interactive teardown and verification', '### Permanent cleanup', 2);
+  return {
+    estimate: estimate.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, ''),
+    priceCheckDate: priceCheckDate.replace(/\.$/, ''),
+    commands: [
+      { label: '1. Select the lab and run interactive teardown', command: cleanup[0] },
+      { label: '2. Verify asynchronous resource-group deletion', command: cleanup[1] }
+    ]
+  };
+}
+
+function renderCommandBlocks(prefix, blocks) {
+  return blocks.map(({ label, command }, index) => {
+    const id = `${prefix}-${index}`;
+    return `<div class="command-block"><div class="command-heading"><h4>${escapeHtml(label)}</h4>
+      <button type="button" data-copy-command="${id}" aria-label="${escapeHtml(`Copy commands: ${label}`)}">Copy commands</button></div>
+      <pre tabindex="0" aria-label="${escapeHtml(label)}"><code id="${id}">${escapeHtml(command)}</code></pre></div>`;
+  }).join('\n');
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [markdown, readme, bicep, terraform, template, logo] = await Promise.all([
+  const [markdown, readme, bicep, terraform, template, logo, costGuide, scriptsReadme] = await Promise.all([
     readFile(source, 'utf8'),
     readFile(path.join(root, 'README.md'), 'utf8'),
     readFile(path.join(root, 'docs', 'DEPLOY-BICEP-STEP-BY-STEP.md'), 'utf8'),
     readFile(path.join(root, 'docs', 'DEPLOY-TERRAFORM-STEP-BY-STEP.md'), 'utf8'),
     readFile(path.join(root, 'site', 'index.html'), 'utf8'),
-    readFile(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), 'utf8')
+    readFile(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), 'utf8'),
+    readFile(path.join(root, 'docs', 'COST-GUIDE.md'), 'utf8'),
+    readFile(path.join(root, 'scripts', 'README.md'), 'utf8')
   ]);
   const catalog = createCatalog(markdown);
   const commands = createDeploymentCommands(readme, bicep, terraform);
+  const lifecycle = createLifecycleContent(readme, costGuide, scriptsReadme);
   const html = template.replace(/<img class="brand-logo"[^>]+>/, () => logo.replace('<svg ', '<svg class="brand-logo" '))
     .replace(/<div data-deployment-commands="(portal|scripted|bicep|terraform)"><\/div>/g, (_, route) =>
-    commands[route].map(({ label, command }, index) => {
-      const id = `deploy-${route}-${index}`;
-      return `<div class="command-block"><div class="command-heading"><h4>${escapeHtml(label)}</h4>
-        <button type="button" data-copy-command="${id}" aria-label="${escapeHtml(`Copy commands: ${label}`)}">Copy commands</button></div>
-        <pre tabindex="0" aria-label="${escapeHtml(label)}"><code id="${id}">${escapeHtml(command)}</code></pre></div>`;
-    }).join('\n'));
+      renderCommandBlocks(`deploy-${route}`, commands[route]))
+    .replace('<span data-price-check-date></span>', `<span>${escapeHtml(lifecycle.priceCheckDate)}</span>`)
+    .replace('<p class="cost-estimate" data-cost-estimate></p>', `<p class="cost-estimate">${escapeHtml(lifecycle.estimate)}</p>`)
+    .replace('<div data-cleanup-commands></div>', renderCommandBlocks('cleanup', lifecycle.commands));
   await rm(output, { recursive: true, force: true });
   await mkdir(path.join(output, 'assets'), { recursive: true });
   await Promise.all([

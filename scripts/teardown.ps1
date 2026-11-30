@@ -428,9 +428,19 @@ foreach ($dcr in @($dcrs)) {
 $dces = az resource list -g $ResourceGroup --resource-type Microsoft.Insights/dataCollectionEndpoints -o json | ConvertFrom-Json
 foreach ($dce in @($dces)) {
   Write-Host "  Removing DCE $($dce.name)" -ForegroundColor DarkGray
-  az resource delete --ids $dce.id --api-version 2023-03-11 2>$null
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host "    DCE is managed by Azure; it will be removed with the LAW/RG cascade." -ForegroundColor DarkGray
+  $deleteErrorFile = New-TemporaryFile
+  $previousNativeErrorPreference = $PSNativeCommandUseErrorActionPreference
+  try {
+    $PSNativeCommandUseErrorActionPreference = $false
+    az resource delete --ids $dce.id --api-version 2023-03-11 2> $deleteErrorFile.FullName
+    $deleteExitCode = $LASTEXITCODE
+    $deleteError = Get-Content -LiteralPath $deleteErrorFile.FullName -Raw
+  } finally {
+    $PSNativeCommandUseErrorActionPreference = $previousNativeErrorPreference
+    Remove-Item -LiteralPath $deleteErrorFile.FullName -Force
+  }
+  if ($deleteExitCode -ne 0) {
+    Write-Warning "Could not directly delete DCE '$($dce.name)' (exit code $deleteExitCode). Continuing with workspace/resource-group cascade cleanup. Details:`n$deleteError"
   }
 }
 
