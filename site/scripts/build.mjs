@@ -109,18 +109,15 @@ const escapeHtml = (value) => value.replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character]);
 
-export function createLifecycleContent(readme, costGuide, scriptsReadme) {
+export function createLifecycleContent(readme, costGuide) {
   const estimate = readme.match(/^> \*\*Ballpark:\*\* (.+)$/m)?.[1]?.trim();
   const priceCheckDate = costGuide.match(/\*\*Price check date:\*\* ([^\r\n]+)/)?.[1]?.trim();
   if (!estimate || !priceCheckDate) throw new Error('Cost planning reference changed; update the site before publishing.');
-  const cleanup = commandBlocks(scriptsReadme, '### Interactive teardown and verification', '### Permanent cleanup', 2);
+  const cleanup = commandBlocks(readme, '## Cost and lifecycle', '## Documentation', 1);
   return {
     estimate: estimate.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, ''),
     priceCheckDate: priceCheckDate.replace(/\.$/, ''),
-    commands: [
-      { label: '1. Select the lab and run interactive teardown', command: cleanup[0] },
-      { label: '2. Verify asynchronous resource-group deletion', command: cleanup[1] }
-    ]
+    commands: [{ label: 'Teardown commands', command: cleanup[0] }]
   };
 }
 
@@ -134,19 +131,18 @@ function renderCommandBlocks(prefix, blocks) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [markdown, readme, bicep, terraform, template, logo, costGuide, scriptsReadme] = await Promise.all([
+  const [markdown, readme, bicep, terraform, template, logo, costGuide] = await Promise.all([
     readFile(source, 'utf8'),
     readFile(path.join(root, 'README.md'), 'utf8'),
     readFile(path.join(root, 'docs', 'DEPLOY-BICEP-STEP-BY-STEP.md'), 'utf8'),
     readFile(path.join(root, 'docs', 'DEPLOY-TERRAFORM-STEP-BY-STEP.md'), 'utf8'),
     readFile(path.join(root, 'site', 'index.html'), 'utf8'),
     readFile(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), 'utf8'),
-    readFile(path.join(root, 'docs', 'COST-GUIDE.md'), 'utf8'),
-    readFile(path.join(root, 'scripts', 'README.md'), 'utf8')
+    readFile(path.join(root, 'docs', 'COST-GUIDE.md'), 'utf8')
   ]);
   const catalog = createCatalog(markdown);
   const commands = createDeploymentCommands(readme, bicep, terraform);
-  const lifecycle = createLifecycleContent(readme, costGuide, scriptsReadme);
+  const lifecycle = createLifecycleContent(readme, costGuide);
   const html = template.replace(/<img class="brand-logo"[^>]+>/, () => logo.replace('<svg ', '<svg class="brand-logo" '))
     .replace(/<div data-deployment-commands="(portal|scripted|bicep|terraform)"><\/div>/g, (_, route) =>
       renderCommandBlocks(`deploy-${route}`, commands[route]))

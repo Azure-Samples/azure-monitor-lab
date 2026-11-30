@@ -52,16 +52,15 @@ test('build emits matching catalog for Pages', async () => {
   assert.deepEqual(built, catalog);
 });
 
-const [readme, bicep, terraform, html, costGuide, scriptsReadme] = await Promise.all([
+const [readme, bicep, terraform, html, costGuide] = await Promise.all([
   readFile(new URL('../../README.md', import.meta.url), 'utf8'),
   readFile(new URL('../../docs/DEPLOY-BICEP-STEP-BY-STEP.md', import.meta.url), 'utf8'),
   readFile(new URL('../../docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md', import.meta.url), 'utf8'),
   readFile(new URL('../../_site/index.html', import.meta.url), 'utf8'),
-  readFile(new URL('../../docs/COST-GUIDE.md', import.meta.url), 'utf8'),
-  readFile(new URL('../../scripts/README.md', import.meta.url), 'utf8')
+  readFile(new URL('../../docs/COST-GUIDE.md', import.meta.url), 'utf8')
 ]);
 const commands = createDeploymentCommands(readme, bicep, terraform);
-const lifecycle = createLifecycleContent(readme, costGuide, scriptsReadme);
+const lifecycle = createLifecycleContent(readme, costGuide);
 const decode = (value) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => ({
   amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'"
 })[entity]);
@@ -146,7 +145,7 @@ test('cost guidance uses dated source estimates and sits between deployment and 
   assert.doesNotMatch(html, /data-cost-estimate|data-price-check-date/);
 });
 
-test('cleanup copy targets preserve interactive commands and explicit target guardrails', () => {
+test('cleanup shows one always-visible copy box with the two README teardown commands', () => {
   for (const [index, { command }] of lifecycle.commands.entries()) {
     const id = `cleanup-${index}`;
     const code = html.match(new RegExp(`<code id="${id}">([\\s\\S]*?)</code>`));
@@ -154,20 +153,26 @@ test('cleanup copy targets preserve interactive commands and explicit target gua
     assert.equal(decode(code[1]), command);
     assert.match(html, new RegExp(`data-copy-command="${id}"`));
   }
-  assert.match(lifecycle.commands[0].command, /Local target configuration does not match/);
-  assert.match(lifecycle.commands[0].command, /\.\/scripts\/teardown\.ps1 -ResourceGroup \$rg$/);
-  assert.doesNotMatch(lifecycle.commands[0].command, /-Yes|-PurgeSoftDeletedResources|-DeleteNetworkWatcherRG|--delete-networkwatcherrg/);
-  assert.match(lifecycle.commands[1].command, /az group exists --subscription \$subscriptionId --name \$rg/);
+  const cleanupCard = [...html.matchAll(/<article class="lifecycle-card">([\s\S]*?)<\/article>/g)]
+    .find(([, body]) => body.includes('02 / CLEAN UP YOUR LAB'))?.[1];
+  assert.ok(cleanupCard);
+  assert.doesNotMatch(cleanupCard, /<details|<summary/);
+  assert.equal((cleanupCard.match(/data-copy-command=/g) ?? []).length, 1);
+  assert.equal(lifecycle.commands[0].command.split('\n').length, 2);
+  assert.match(lifecycle.commands[0].command, /^\$rg = "rg-azure-monitor-lab"/);
+  assert.match(lifecycle.commands[0].command, /\.\/scripts\/teardown\.ps1 -ResourceGroup \$rg -Yes/);
+  assert.doesNotMatch(lifecycle.commands[0].command, /-PurgeSoftDeletedResources|-DeleteNetworkWatcherRG|--delete-networkwatcherrg/);
+  assert.match(cleanupCard, /skips confirmation/);
   assert.match(html, /id="costs"[^>]*data-command-section/);
   assert.match(html, /id="lifecycle-status"[^>]*role="status"[^>]*data-command-status/);
   assert.doesNotMatch(html, /data-cleanup-commands/);
 });
 
 test('cost and cleanup source drift fails instead of publishing stale or incomplete guidance', () => {
-  assert.throws(() => createLifecycleContent(readme.replace('**Ballpark:**', '**Estimate:**'), costGuide, scriptsReadme),
+  assert.throws(() => createLifecycleContent(readme.replace('**Ballpark:**', '**Estimate:**'), costGuide),
     /Cost planning reference changed/);
-  assert.throws(() => createLifecycleContent(readme, costGuide.replace('**Price check date:**', '**Updated:**'), scriptsReadme),
+  assert.throws(() => createLifecycleContent(readme, costGuide.replace('**Price check date:**', '**Updated:**')),
     /Cost planning reference changed/);
-  assert.throws(() => createLifecycleContent(readme, costGuide, scriptsReadme.replace('### Interactive teardown and verification', '### Cleanup examples')),
+  assert.throws(() => createLifecycleContent(readme.replace('## Cost and lifecycle', '## Lifecycle'), costGuide),
     /Deployment guide section missing/);
 });
