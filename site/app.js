@@ -1,5 +1,6 @@
 import { guides } from './guides.js';
 import { scenarioIdFromSearch } from './scenario-navigation.js';
+import { initialiseArchitecture } from './architecture.js';
 
 const source = 'https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/DEMO-SCENARIOS.md';
 const deepLinked = new URLSearchParams(location.search).has('scenario');
@@ -8,6 +9,7 @@ const state = {
   lane: 'all',
   stage: 'all',
   query: '',
+  scenarioIds: null,
   selected: 1,
   progressAvailable: true
 };
@@ -37,6 +39,7 @@ heroMotionButton.addEventListener('click', () => {
 });
 reducedMotion.addEventListener('change', updateHeroMotion);
 updateHeroMotion();
+initialiseArchitecture();
 
 function readProgress(id) {
   try {
@@ -63,7 +66,8 @@ function filteredScenarios() {
   return state.scenarios.filter((scenario) =>
     (state.lane === 'all' || scenario.lane === state.lane) &&
     (state.stage === 'all' || (state.stage === 'core' ? !scenario.stage : Boolean(scenario.stage))) &&
-    (!query || `${scenario.title} ${scenario.id} ${scenario.summary} ${scenario.categories.join(' ')} ${scenario.stage ?? ''}`.toLocaleLowerCase().includes(query))
+    (state.scenarioIds !== null ? state.scenarioIds.includes(scenario.id) :
+      !query || `${scenario.title} ${scenario.id} ${scenario.summary} ${scenario.categories.join(' ')} ${scenario.stage ?? ''}`.toLocaleLowerCase().includes(query))
   );
 }
 
@@ -149,19 +153,21 @@ function setLane(lane) {
 document.querySelectorAll('[data-lane]').forEach((button) => button.addEventListener('click', () => {
   search.value = '';
   state.query = '';
+  state.scenarioIds = null;
   setLane(button.dataset.lane);
   document.querySelector('#explorer').scrollIntoView({ behavior: 'smooth' });
 }));
 
 document.querySelectorAll('[data-component]').forEach((button) => button.addEventListener('click', () => {
   state.query = button.dataset.component;
+  state.scenarioIds = button.dataset.scenarios.split(',').map(Number);
   search.value = state.query;
   setLane(button.dataset.componentLane);
   document.querySelector('#explorer').scrollIntoView({ behavior: 'smooth' });
   search.focus({ preventScroll: true });
 }));
 
-search.addEventListener('input', () => { state.query = search.value.trim(); renderList(); });
+search.addEventListener('input', () => { state.scenarioIds = null; state.query = search.value.trim(); renderList(); });
 document.querySelector('#stage-filter').addEventListener('change', (event) => {
   state.stage = event.target.value;
   renderList();
@@ -249,6 +255,7 @@ window.addEventListener('popstate', () => {
   state.lane = 'all';
   state.stage = 'all';
   state.query = '';
+  state.scenarioIds = null;
   search.value = '';
   document.querySelector('#stage-filter').value = 'all';
   setLane('all');

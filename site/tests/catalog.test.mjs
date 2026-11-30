@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createCatalog, createDeploymentCommands, createLifecycleContent } from '../scripts/build.mjs';
 import { guides } from '../guides.js';
 import { scenarioIdFromSearch } from '../scenario-navigation.js';
+import { architectureConnections, connectionPath } from '../architecture.js';
 
 const source = await readFile(new URL('../../docs/DEMO-SCENARIOS.md', import.meta.url), 'utf8');
 const catalog = createCatalog(source);
@@ -95,15 +96,68 @@ test('portal deployment opens the exact README wizard, including its UI definiti
 });
 
 test('architecture components replace letter placeholders with labeled decorative icons', () => {
-  const components = [...html.matchAll(/<button [^>]*data-component="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
-  assert.equal(components.length, 13);
-  for (const [, name, body] of components) {
+  const components = [...html.matchAll(/<(button|a) [^>]*data-architecture-node="([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g)];
+  assert.ok(components.length);
+  for (const [, , name, body] of components) {
     assert.match(body, /<span class="component-icon[^"]*" aria-hidden="true"><img /, name);
     assert.match(body, /<img [^>]*alt=""/, name);
     assert.match(body, /<\/span><span>[^<]+/, name);
   }
   assert.match(html, /class="fabric-icon" aria-hidden="true"><img [^>]*Fabric\.png/);
-  assert.equal((html.match(/class="fabric-service"><img /g) ?? []).length, 3);
+});
+
+test('interactive architecture covers every README node and connection', async () => {
+  const reference = await readFile(new URL('../../docs/architecture-overview-sre.svg', import.meta.url), 'utf8');
+  const nodes = [...html.matchAll(/data-architecture-node="([^"]+)"/g)].map(([, id]) => id);
+  const expectedNodes = [...reference.matchAll(/id=["']node-([^"']+)["']/g)].map(([, id]) => id);
+  assert.equal(new Set(nodes).size, nodes.length, 'Architecture node identifiers must be unique');
+  assert.deepEqual(new Set(nodes), new Set([...expectedNodes, 'CONTROL']));
+  const connections = architectureConnections.map(([from, to]) => `${from}-${to}`);
+  assert.equal(new Set(connections).size, connections.length);
+  for (const [, edge] of reference.matchAll(/id=["']edge-([^"']+)["']/g)) {
+    assert.ok(connections.includes(edge), `Missing README connection: ${edge}`);
+  }
+  for (const [from, to] of architectureConnections) {
+    assert.ok(nodes.includes(from) && nodes.includes(to), `Unknown endpoint: ${from} -> ${to}`);
+  }
+  assert.ok(html.indexOf('data-architecture-node="FAB"') < html.indexOf('class="fabric-band"'));
+  assert.ok(html.indexOf('data-architecture-node="DELTA"') > html.indexOf('class="fabric-band"'));
+  assert.match(html, /no data copy is created/);
+  const published = await readFile(new URL('../../_site/architecture.js', import.meta.url), 'utf8');
+  assert.equal(published, await readFile(new URL('../architecture.js', import.meta.url), 'utf8'));
+});
+
+test('architecture cards select documented scenarios or explicitly labeled setup documentation', async () => {
+  for (const [tag, name] of html.matchAll(/<button [^>]*data-component="([^"]+)"[^>]*>/g)) {
+    const ids = tag.match(/data-scenarios="([^"]+)"/)?.[1].split(',').map(Number);
+    assert.ok(ids?.length, `${name}: missing scenario selection`);
+    assert.equal(new Set(ids).size, ids.length, `${name}: duplicate scenario`);
+    const lane = tag.match(/data-component-lane="([^"]+)"/)?.[1];
+    for (const id of ids) {
+      const scenario = catalog.find((scenario) => scenario.id === id);
+      assert.ok(scenario, `${name}: undocumented scenario ${id}`);
+      assert.ok(lane === 'all' || lane === scenario.lane, `${name}: scenario ${id} hidden by its lane`);
+    }
+  }
+  for (const [tag, node, body] of html.matchAll(/<a [^>]*data-architecture-node="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    assert.match(body, /SETUP DOCS/, node);
+    assert.match(tag, /target="_blank" rel="noopener noreferrer"/, node);
+    const relative = tag.match(/href="https:\/\/github\.com\/Azure-Samples\/azure-monitor-lab\/blob\/main\/([^"]+)"/)?.[1];
+    assert.ok(relative, node);
+    const [file, anchor] = relative.split('#');
+    const doc = await readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
+    if (anchor) assert.ok(doc.includes(`id="${anchor}"`), `${node}: missing documentation anchor`);
+  }
+});
+
+test('connection routing ends at card boundaries and keeps the mirror route above its target', () => {
+  const from = { left: 100, right: 200, top: 100, bottom: 160 };
+  assert.equal(connectionPath(from, { left: 240, right: 340, top: 180, bottom: 240 }),
+    'M 200 130 C 220 130, 220 210, 240 210');
+  assert.equal(connectionPath(from, { left: 100, right: 200, top: 200, bottom: 260 }),
+    'M 150 160 C 150 180, 150 180, 150 200');
+  assert.equal(connectionPath(from, { left: 20, right: 120, top: 400, bottom: 460 }, true),
+    'M 100 130 H 90 V 390 H 70 V 400');
 });
 
 test('every local product icon and deployment badge is published byte-for-byte', async () => {
