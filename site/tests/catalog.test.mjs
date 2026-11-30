@@ -157,13 +157,13 @@ test('Pipeline is a visual-only collection card with the same logo as the README
   assert.ok(card);
   assert.doesNotMatch(card[1], /\b(?:data-component|data-scenarios|tabindex|role|onclick)=/);
   assert.match(card[2], /Azure Monitor Pipeline/);
-  assert.match(card[2], /no scenarios yet/);
+  assert.doesNotMatch(card[2], /<small>|no scenarios|[Vv]isual only/);
   assert.doesNotMatch(card[2], /component-arrow/);
   assert.ok(architectureConnections.every((edge) => !edge.includes('PIPELINE')));
   const reference = await readFile(new URL('../../docs/architecture-overview-sre.svg', import.meta.url), 'utf8');
   const node = reference.match(/<g id='node-PIPELINE'>([\s\S]*?)<\/g>/)?.[1];
   assert.ok(node);
-  assert.match(node, /no scenarios yet/);
+  assert.doesNotMatch(node, /no scenarios|[Vv]isual only/);
   const encoded = node.match(/href='data:image\/svg\+xml;base64,([^']+)'/)?.[1];
   assert.ok(encoded);
   const icon = await readFile(new URL('../../docs/icons/azure/03585-icon-service-Azure-Monitor-Pipeline.svg', import.meta.url));
