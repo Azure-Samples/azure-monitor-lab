@@ -118,6 +118,21 @@ test('every local product icon and deployment badge is published byte-for-byte',
   }));
 });
 
+test('SVG icons without a viewBox retain their native canvas size', async () => {
+  for (const [tag, file] of html.matchAll(/<img [^>]*src="\.\/assets\/icons\/([^"]+\.svg)"[^>]*>/g)) {
+    const svg = await readFile(new URL(`../../docs/icons/${file}`, import.meta.url), 'utf8');
+    const root = svg.match(/<svg\b[^>]*>/)?.[0];
+    assert.ok(root, file);
+    if (/\bviewBox=/.test(root)) continue;
+    for (const dimension of ['width', 'height']) {
+      const attribute = new RegExp(`\\b${dimension}="([\\d.]+)"`);
+      const native = Number(root.match(attribute)?.[1]);
+      assert.ok(Number.isFinite(native) && native > 0, `${file}: missing native ${dimension}`);
+      assert.equal(Number(tag.match(attribute)?.[1]), native, `${file}: preserve native ${dimension} without a viewBox`);
+    }
+  }
+});
+
 test('deployment tiles control separate command panels with only the portal initially shown', () => {
   const tiles = [...html.matchAll(/<button [^>]*data-deployment-option="([^"]+)"[^>]*>/g)];
   assert.equal(tiles.length, 3);
