@@ -156,6 +156,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     writeFile(path.join(output, 'index.html'), html),
     cp(path.join(root, 'docs', 'architecture-overview-sre.svg'), path.join(output, 'assets', 'architecture.svg')),
     cp(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), path.join(output, 'assets', 'logo.svg')),
+    cp(path.join(root, 'docs', 'icons'), path.join(output, 'assets', 'icons'), { recursive: true }),
     writeFile(path.join(output, 'catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`)
   ]);
   console.log(`Built ${catalog.length} scenario entries in _site`);
