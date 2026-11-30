@@ -568,6 +568,8 @@ az group show --subscription $subscriptionId --name $rg --query '{name:name,loca
 
 Review **every resource group and tenant artifact** in the displayed cleanup plan before typing `DELETE`. The command intentionally omits `-Yes`, shared Network Watcher deletion and permanent purge. It deletes the lab group and approved matching auxiliary groups; Azure Monitor-managed groups are removed through their owning workspaces, never by direct group deletion.
 
+If direct data collection endpoint deletion fails, teardown retains the CLI diagnostic as a warning and continues to workspace/resource-group cascade cleanup. Native-command error handling is relaxed only for that tolerated operation and restored afterwards; group deletion failures still block subsequent cleanup.
+
 Group deletion is asynchronous. In the same session, check the lab group:
 
 ```powershell
