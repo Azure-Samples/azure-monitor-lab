@@ -20,6 +20,24 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
 })[character]);
 const progressKey = (id) => `amlab-manual-v1-${id}`;
 
+const heroGraphic = document.querySelector('.hero-graphic');
+const heroMotionButton = document.querySelector('#hero-motion-toggle');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let heroMotionPaused = false;
+function updateHeroMotion() {
+  const paused = heroMotionPaused || reducedMotion.matches;
+  heroGraphic.classList.toggle('motion-paused', paused);
+  heroMotionButton.hidden = false;
+  heroMotionButton.disabled = reducedMotion.matches;
+  heroMotionButton.textContent = reducedMotion.matches ? 'Motion reduced' : paused ? 'Resume animation' : 'Pause animation';
+}
+heroMotionButton.addEventListener('click', () => {
+  heroMotionPaused = !heroMotionPaused;
+  updateHeroMotion();
+});
+reducedMotion.addEventListener('change', updateHeroMotion);
+updateHeroMotion();
+
 function readProgress(id) {
   try {
     const saved = JSON.parse(localStorage.getItem(progressKey(id)) ?? '[]');
