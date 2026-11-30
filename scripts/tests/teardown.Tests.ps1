@@ -8,7 +8,7 @@ $fixture = @{
   Subscription = [guid]::NewGuid(); Tenant = [guid]::NewGuid()
   ResourceGroup = 'rg-teardown-test'; BadTenant = $false; Confirm = 'DELETE'; ConfirmationReads = 0
   CliStderr = ''
-  DiscoveryError = ''; GroupLists = 0
+  DiscoveryError = ''; DceDeleteError = ''; GroupLists = 0
   Deletes = [Collections.Generic.List[string]]::new()
   TenantCleanup = [Collections.Generic.List[string]]::new()
   PrimaryGroupExists = $true; AuxiliaryGroupExists = $true; MonitorGroupExists = $true
@@ -324,6 +324,11 @@ function az {
         throw 'Observability Agent deletion must use its preview API.'
       }
       $fixture.Deletes.Add($resourceId)
+      if ($resourceId -eq $dceId -and $fixture.DceDeleteError) {
+        $errorText = $fixture.DceDeleteError.Replace("'", "''")
+        & (Join-Path $PSHOME 'pwsh') -NoProfile -NonInteractive -Command "[Console]::Error.WriteLine('$errorText'); exit 1"
+        $global:LASTEXITCODE = $LASTEXITCODE
+      }
     }
     'monitor diagnostic-settings' {
       $operation = $args[3]
@@ -494,6 +499,27 @@ try {
   }
   $fixture.CliStderr = ''
   Write-Output 'PASS: unrelated CLI diagnostics and standalone sample text remain visible; -Yes does not prompt. No Azure calls.'
+  $fixture.DceDeleteError = 'ERROR: Direct deletion of the managed DCE is not permitted.'
+  foreach ($nativePreference in @($true, $false)) {
+    $fixture.Deletes.Clear()
+    $fixture.TenantCleanup.Clear()
+    & {
+      $PSNativeCommandUseErrorActionPreference = $nativePreference
+      $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes 3>&1 6>&1 | Out-String
+      if ($PSNativeCommandUseErrorActionPreference -ne $nativePreference -or
+          -not $messages.Contains($fixture.DceDeleteError) -or
+          -not $messages.Contains('Continuing with workspace/resource-group cascade cleanup')) {
+        throw 'DCE fallback must retain diagnostics and the caller native-error preference.'
+      }
+      $expectedDeletes = @($associationId, $dcrId, $dceId, "group:$($fixture.ResourceGroup)", "group:$auxiliaryGroup")
+      if (($fixture.Deletes -join ',') -ne ($expectedDeletes -join ',') -or
+          ($fixture.TenantCleanup -join ',') -ne 'setup-slis.ps1,setup-health-model.ps1') {
+        throw 'A failed direct DCE deletion must not skip tenant or resource-group cascade cleanup.'
+      }
+    }
+  }
+  $fixture.DceDeleteError = ''
+  Write-Output 'PASS: failed direct DCE deletion retains diagnostics and continues cascade cleanup under both native-error preferences. No Azure calls.'
   foreach ($nativePreference in @($true, $false)) {
     foreach ($discoveryCase in @(
       @{ Error = 'ERROR: Bad Request({"error":{"code":"UnsupportedResourceType","message":"Association cannot be created for this resource type."}})'; Skip = $true },
