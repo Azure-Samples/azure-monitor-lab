@@ -586,7 +586,7 @@
         <mxCell id="s2" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=img/lib/azure2/networking/Network_Watcher.svg" value="Conn Monitor" vertex="1">
           <mxGeometry height="52" width="80" x="300" y="710" as="geometry" />
         </mxCell>
-        <mxCell id="s3" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=img/lib/azure2/networking/Network_Watcher.svg" value="NSG Flow Logs" vertex="1">
+        <mxCell id="s3" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=img/lib/azure2/networking/Network_Watcher.svg" value="VNet Flow Logs" vertex="1">
           <mxGeometry height="52" width="80" x="500" y="710" as="geometry" />
         </mxCell>
         <mxCell id="s4" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=img/lib/azure2/networking/Network_Watcher.svg" value="Network Watcher" vertex="1">

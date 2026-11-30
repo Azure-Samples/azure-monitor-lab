@@ -150,14 +150,39 @@ test('architecture cards select documented scenarios or explicitly labeled setup
   }
 });
 
-test('connection routing ends at card boundaries and keeps the mirror route above its target', () => {
+test('connection routing ends at card boundaries and takes workspace routes outside headings', () => {
   const from = { left: 100, right: 200, top: 100, bottom: 160 };
   assert.equal(connectionPath(from, { left: 240, right: 340, top: 180, bottom: 240 }),
     'M 200 130 C 220 130, 220 210, 240 210');
   assert.equal(connectionPath(from, { left: 100, right: 200, top: 200, bottom: 260 }),
     'M 150 160 C 150 180, 150 180, 150 200');
-  assert.equal(connectionPath(from, { left: 20, right: 120, top: 400, bottom: 460 }, true),
-    'M 100 130 H 90 V 390 H 70 V 400');
+  const azure = { ...from, scope: 'azure', scopeBounds: { bottom: 300 } };
+  const fabric = { left: 20, right: 120, top: 400, bottom: 460, scope: 'fabric', scopeBounds: { left: 0, top: 320 } };
+  assert.equal(connectionPath(azure, fabric), 'M 100 130 H 90 V 310 H 10 V 430 H 20');
+});
+
+test('non-adjacent same-column and cross-column routes avoid intervening cards', () => {
+  const from = { left: 100, right: 200, top: 100, bottom: 160 };
+  const middle = { left: 100, right: 200, top: 180, bottom: 240 };
+  const to = { left: 100, right: 200, top: 260, bottom: 320 };
+  assert.equal(connectionPath(from, to, [middle]), 'M 200 130 H 210 V 290 H 200');
+  assert.equal(connectionPath(to, from, [middle]), 'M 200 290 H 210 V 130 H 200');
+  const across = { left: 360, right: 460, top: 100, bottom: 160 };
+  const blocker = { left: 230, right: 330, top: 100, bottom: 160 };
+  assert.equal(connectionPath(from, across, [blocker]), 'M 200 130 H 210 V 90 H 350 V 130 H 360');
+  assert.equal(connectionPath(across, from, [blocker]), 'M 360 130 H 350 V 90 H 210 V 130 H 200');
+});
+
+test('flow-log architecture labels match the deployed VNet walkthrough', async () => {
+  assert.match(source, /VNet flow logs.*successor to NSG flow logs/);
+  for (const content of [
+    html,
+    await readFile(new URL('../../docs/architecture-overview-sre.svg', import.meta.url), 'utf8'),
+    await readFile(new URL('../../docs/architecture.drawio', import.meta.url), 'utf8')
+  ]) {
+    assert.match(content, /VNet Flow Logs/);
+    assert.doesNotMatch(content, /NSG Flow Logs/);
+  }
 });
 
 test('every local product icon and deployment badge is published byte-for-byte', async () => {
