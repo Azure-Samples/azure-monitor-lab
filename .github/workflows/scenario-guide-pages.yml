@@ -11,6 +11,7 @@ on:
       - 'docs/DEMO-SCENARIOS.md'
       - 'docs/architecture-overview-sre.svg'
       - 'docs/azure-monitor-lab-logo.svg'
+      - 'docs/icons/**'
       - '.github/workflows/scenario-guide-pages.yml'
   push:
     branches: [main]
@@ -23,6 +24,7 @@ on:
       - 'docs/DEMO-SCENARIOS.md'
       - 'docs/architecture-overview-sre.svg'
       - 'docs/azure-monitor-lab-logo.svg'
+      - 'docs/icons/**'
       - '.github/workflows/scenario-guide-pages.yml'
   workflow_dispatch:
 

@@ -69,6 +69,7 @@
           <div class="graphic-core">
             <span class="core-glow"></span><span class="core-pulse"></span>
             <span class="signal-ripple"></span><span class="signal-ripple ripple-delayed"></span>
+            <img class="hero-service-icon" src="./assets/icons/azure/Monitor.svg" alt="" width="34" height="34">
             <strong>Azure<br>Monitor</strong>
           </div>
           <div class="graphic-label">YOUR LAB, CONNECTED</div>
@@ -111,7 +112,7 @@
           <section class="deployment-panel" id="deployment-portal" role="tabpanel" aria-labelledby="deployment-tab-portal" tabindex="0">
             <h3>Deploy through the Azure portal</h3>
             <p>Check the regional Network Watcher first, then choose your subscription, resource group, region, alert email and VM password in the wizard.</p>
-            <a class="button button-primary portal-deploy" href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure-Samples%2Fazure-monitor-lab%2Fmain%2Finfra%2Fmain.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure-Samples%2Fazure-monitor-lab%2Fmain%2Finfra%2FcreateUiDefinition.json" target="_blank" rel="noopener noreferrer">Deploy to Azure ↗ <span class="sr-only">(opens in a new tab)</span></a>
+            <a class="button button-primary portal-deploy" href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure-Samples%2Fazure-monitor-lab%2Fmain%2Finfra%2Fmain.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FAzure-Samples%2Fazure-monitor-lab%2Fmain%2Finfra%2FcreateUiDefinition.json" target="_blank" rel="noopener noreferrer"><img src="./assets/icons/azure/Deploy_To_Azure.svg" alt="Deploy to Azure" width="167" height="34"><span class="sr-only">(opens in a new tab)</span></a>
             <details class="deployment-details">
               <summary>Cloud Shell preparation &amp; completion</summary>
               <p>Use PowerShell in Cloud Shell. Run preparation only if Network Watcher is missing. After the wizard succeeds, run completion with the same tenant, subscription, resource group and prefix.</p>
@@ -210,43 +211,43 @@
             <div class="lane-head"><span class="lane-number">01</span><h3>Workloads</h3><span class="lane-symbol" aria-hidden="true">◈</span></div>
             <p>Where the customer experience begins.</p>
             <div class="component-list">
-              <button type="button" class="component" data-component="AKS" data-component-lane="workloads"><span class="component-icon">K</span><span>AKS <small>Containers &amp; telemetry</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="VM" data-component-lane="workloads"><span class="component-icon">V</span><span>Virtual machines <small>Linux &amp; Windows</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="App Service" data-component-lane="workloads"><span class="component-icon">A</span><span>App Service <small>Requests &amp; journeys</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="customer" data-component-lane="workloads"><span class="component-icon">C</span><span>Customer app <small>SQL · queue · Functions</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="AKS" data-component-lane="workloads"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Kubernetes_Services.svg" alt="" width="28" height="28"></span><span>AKS <small>Containers &amp; telemetry</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="VM" data-component-lane="workloads"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Virtual_Machine.svg" alt="" width="28" height="28"></span><span>Virtual machines <small>Linux &amp; Windows</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="App Service" data-component-lane="workloads"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/App_Services.svg" alt="" width="28" height="28"></span><span>App Service <small>Requests &amp; journeys</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="customer" data-component-lane="workloads"><span class="component-icon component-icon-stack" aria-hidden="true"><img src="./assets/icons/azure/Customer_SQL_Database.svg" alt="" width="16" height="16"><img src="./assets/icons/azure/Customer_Service_Bus.svg" alt="" width="16" height="16"><img src="./assets/icons/azure/Customer_Function_App.svg" alt="" width="16" height="16"></span><span>Customer app <small>SQL · Service Bus · Functions</small></span><span class="component-arrow">↗</span></button>
             </div>
           </div>
           <div class="lane lane-collection">
             <div class="lane-head"><span class="lane-number">02</span><h3>Collection &amp; lab operations</h3><span class="lane-symbol" aria-hidden="true">⌁</span></div>
             <p>Move signals, operate the lab safely.</p>
             <div class="component-list">
-              <button type="button" class="component" data-component="Control Center" data-component-lane="all"><span class="component-icon">O</span><span>Control Center <small>Traffic &amp; operations</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="DCR" data-component-lane="all"><span class="component-icon">D</span><span>Data collection <small>AMA · DCR · Policy</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="Policy" data-component-lane="all"><span class="component-icon">P</span><span>Azure Policy <small>Diagnostic onboarding</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Control Center" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Gear.svg" alt="" width="28" height="28"></span><span>Control Center <small>Traffic &amp; operations</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="DCR" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/01857-icon-service-Data-Collection-Rules.svg" alt="" width="28" height="28"></span><span>Data collection <small>AMA · DCR · Policy</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Policy" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Policy.svg" alt="" width="28" height="28"></span><span>Azure Policy <small>Diagnostic onboarding</small></span><span class="component-arrow">↗</span></button>
             </div>
           </div>
           <div class="lane lane-backplane">
             <div class="lane-head"><span class="lane-number">03</span><h3>Telemetry backplane</h3><span class="lane-symbol" aria-hidden="true">◎</span></div>
             <p>Store, correlate and query the evidence.</p>
             <div class="component-list">
-              <button type="button" class="component" data-component="Log Analytics" data-component-lane="all"><span class="component-icon">L</span><span>Log Analytics <small>Logs &amp; KQL</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="Application Insights" data-component-lane="all"><span class="component-icon">I</span><span>Application Insights <small>Requests &amp; traces</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="Prometheus" data-component-lane="all"><span class="component-icon">M</span><span>Managed Prometheus <small>Metrics &amp; Grafana</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Log Analytics" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Log_Analytics_Workspaces.svg" alt="" width="28" height="28"></span><span>Log Analytics <small>Logs &amp; KQL</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Application Insights" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Application_Insights.svg" alt="" width="28" height="28"></span><span>Application Insights <small>Requests &amp; traces</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Prometheus" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/MonitoringAccount.svg" alt="" width="28" height="28"></span><span>Managed Prometheus <small>Metrics &amp; Grafana</small></span><span class="component-arrow">↗</span></button>
             </div>
           </div>
           <div class="lane lane-response">
             <div class="lane-head"><span class="lane-number">04</span><h3>Consumption &amp; response</h3><span class="lane-symbol" aria-hidden="true">↗</span></div>
             <p>Turn telemetry into decisions.</p>
             <div class="component-list">
-              <button type="button" class="component" data-component="Workbook" data-component-lane="all"><span class="component-icon">W</span><span>Workbooks <small>Health at a glance</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="Health Model" data-component-lane="all"><span class="component-icon">H</span><span>Health Models <small>User-flow impact</small></span><span class="component-arrow">↗</span></button>
-              <button type="button" class="component" data-component="SRE Agent" data-component-lane="all"><span class="component-icon">S</span><span>SRE &amp; AI agents <small>Evidence-led response</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Workbook" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Workbooks.svg" alt="" width="28" height="28"></span><span>Workbooks <small>Health at a glance</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="Health Model" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/03528-icon-service-Monitor-Health-Models.svg" alt="" width="28" height="28"></span><span>Health Models <small>User-flow impact</small></span><span class="component-arrow">↗</span></button>
+              <button type="button" class="component" data-component="SRE Agent" data-component-lane="all"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/SreAgent.svg" alt="" width="28" height="28"></span><span>SRE &amp; AI agents <small>Evidence-led response</small></span><span class="component-arrow">↗</span></button>
             </div>
           </div>
         </div>
         <div class="fabric-band">
-          <div class="fabric-identity"><span class="fabric-icon">F</span><div><strong>Microsoft Fabric</strong><small>Optional · tenant-scoped workspace outside the Azure resource group</small></div></div>
-          <span class="fabric-flow">Eventstream <span>→</span> Eventhouse <span>→</span> Real-Time Dashboard</span>
+          <div class="fabric-identity"><span class="fabric-icon" aria-hidden="true"><img src="./assets/icons/azure/Fabric.png" alt="" width="32" height="32"></span><div><strong>Microsoft Fabric</strong><small>Optional · tenant-scoped workspace outside the Azure resource group</small></div></div>
+          <div class="fabric-flow"><span class="fabric-service"><img src="./assets/icons/azure/Eventstream.svg" alt="" width="20" height="20">Eventstream</span><span class="fabric-flow-arrow" aria-hidden="true">→</span><span class="fabric-service"><img src="./assets/icons/azure/Fabric_Eventhouse.svg" alt="" width="20" height="20">Eventhouse</span><span class="fabric-flow-arrow" aria-hidden="true">→</span><span class="fabric-service"><img src="./assets/icons/azure/Fabric_Real_Time_Dashboard.svg" alt="" width="20" height="20">Real-Time Dashboard</span></div>
           <button type="button" class="fabric-button" data-lane="fabric">Explore Fabric demos ↗</button>
         </div>
       </div>
