@@ -152,7 +152,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await rm(output, { recursive: true, force: true });
   await mkdir(path.join(output, 'assets'), { recursive: true });
   await Promise.all([
-    ...['styles.css', 'app.js', 'guides.js', 'scenario-navigation.js'].map((file) => cp(path.join(root, 'site', file), path.join(output, file))),
+    ...['styles.css', 'app.js', 'guides.js', 'scenario-navigation.js', 'architecture.js'].map((file) => cp(path.join(root, 'site', file), path.join(output, file))),
     writeFile(path.join(output, 'index.html'), html),
     cp(path.join(root, 'docs', 'architecture-overview-sre.svg'), path.join(output, 'assets', 'architecture.svg')),
     cp(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), path.join(output, 'assets', 'logo.svg')),
