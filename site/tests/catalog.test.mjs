@@ -91,6 +91,46 @@ test('portal deployment opens the exact README wizard, including its UI definiti
   assert.ok(link);
   assert.ok(link[1].includes(`href="${url}"`));
   assert.match(link[1], /target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /<img src="\.\/assets\/icons\/azure\/Deploy_To_Azure\.svg" alt="Deploy to Azure"/);
+});
+
+test('architecture components replace letter placeholders with labeled decorative icons', () => {
+  const components = [...html.matchAll(/<button [^>]*data-component="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  assert.equal(components.length, 13);
+  for (const [, name, body] of components) {
+    assert.match(body, /<span class="component-icon[^"]*" aria-hidden="true"><img /, name);
+    assert.match(body, /<img [^>]*alt=""/, name);
+    assert.match(body, /<\/span><span>[^<]+/, name);
+  }
+  assert.match(html, /class="fabric-icon" aria-hidden="true"><img [^>]*Fabric\.png/);
+  assert.equal((html.match(/class="fabric-service"><img /g) ?? []).length, 3);
+});
+
+test('every local product icon and deployment badge is published byte-for-byte', async () => {
+  const images = new Set([...html.matchAll(/<img [^>]*src="\.\/assets\/icons\/([^"]+)"/g)].map(([, file]) => file));
+  assert.ok(images.size);
+  await Promise.all([...images].map(async (file) => {
+    const [original, published] = await Promise.all([
+      readFile(new URL(`../../docs/icons/${file}`, import.meta.url)),
+      readFile(new URL(`../../_site/assets/icons/${file}`, import.meta.url))
+    ]);
+    assert.deepEqual(published, original, file);
+  }));
+});
+
+test('SVG icons without a viewBox retain their native canvas size', async () => {
+  for (const [tag, file] of html.matchAll(/<img [^>]*src="\.\/assets\/icons\/([^"]+\.svg)"[^>]*>/g)) {
+    const svg = await readFile(new URL(`../../docs/icons/${file}`, import.meta.url), 'utf8');
+    const root = svg.match(/<svg\b[^>]*>/)?.[0];
+    assert.ok(root, file);
+    if (/\bviewBox=/.test(root)) continue;
+    for (const dimension of ['width', 'height']) {
+      const attribute = new RegExp(`\\b${dimension}="([\\d.]+)"`);
+      const native = Number(root.match(attribute)?.[1]);
+      assert.ok(Number.isFinite(native) && native > 0, `${file}: missing native ${dimension}`);
+      assert.equal(Number(tag.match(attribute)?.[1]), native, `${file}: preserve native ${dimension} without a viewBox`);
+    }
+  }
 });
 
 test('deployment tiles control separate command panels with only the portal initially shown', () => {
