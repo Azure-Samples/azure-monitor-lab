@@ -168,6 +168,14 @@ test('Pipeline is a visual-only collection card with the same logo as the README
   assert.ok(encoded);
   const icon = await readFile(new URL('../../docs/icons/azure/03585-icon-service-Azure-Monitor-Pipeline.svg', import.meta.url));
   assert.deepEqual(Buffer.from(encoded, 'base64'), icon);
+  const editable = await readFile(new URL('../../docs/architecture.drawio', import.meta.url), 'utf8');
+  const cell = editable.match(/<mxCell id="pipeline"[^>]+>/)?.[0];
+  assert.ok(cell);
+  const image = new URL(cell.match(/\bimage=([^;"]+)/)?.[1]);
+  assert.equal(image.origin, 'https://raw.githubusercontent.com');
+  const relative = image.pathname.split('/Azure-Samples/azure-monitor-lab/main/')[1];
+  assert.ok(relative, 'Editable diagram must load the logo independently of the editor origin');
+  assert.deepEqual(await readFile(new URL(`../../${relative}`, import.meta.url)), icon);
 });
 
 test('connection routing ends at card boundaries and takes workspace routes outside headings', () => {

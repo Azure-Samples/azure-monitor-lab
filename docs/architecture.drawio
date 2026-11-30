@@ -120,7 +120,7 @@
         <mxCell id="c10" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=img/lib/azure2/general/Code.svg" value="Custom Logs API" vertex="1">
           <mxGeometry height="52" width="80" x="565" y="410" as="geometry" />
         </mxCell>
-        <mxCell id="pipeline" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=icons/azure/03585-icon-service-Azure-Monitor-Pipeline.svg" value="Azure Monitor&lt;br&gt;Pipeline" vertex="1">
+        <mxCell id="pipeline" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=https://raw.githubusercontent.com/Azure-Samples/azure-monitor-lab/main/docs/icons/azure/03585-icon-service-Azure-Monitor-Pipeline.svg" value="Azure Monitor&lt;br&gt;Pipeline" vertex="1">
           <mxGeometry height="52" width="80" x="665" y="410" as="geometry" />
         </mxCell>
         <mxCell id="ops-acr" parent="1" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=10;verticalLabelPosition=bottom;verticalAlign=top;image=img/lib/azure2/containers/Container_Registries.svg" value="ACR" vertex="1">
