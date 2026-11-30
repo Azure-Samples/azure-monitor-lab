@@ -3,13 +3,16 @@ targetScope = 'resourceGroup'
 @description('Azure region for all resources.')
 param location string = resourceGroup().location
 
+@description('Region for App Service and its co-located diagnostic Event Hub dependency.')
+param appServiceLocation string = 'westeurope'
+
 @description('Short prefix used to build resource names.')
 @minLength(3)
 @maxLength(8)
 param namePrefix string = 'amlab'
 
-@description('Daily ingestion cap (GB) on the central Log Analytics workspace. Set to -1 to disable.')
-param dailyCapGb int = 1
+@description('Daily ingestion cap (GB) on each of the central and Application Insights Log Analytics workspaces. Set to -1 to disable.')
+param dailyCapGb int = 3
 
 @description('Tag every resource with this owner.')
 param ownerTag string = 'demo-lab'
@@ -20,10 +23,14 @@ param enableLawReplication bool = false
 @description('Secondary region for LAW replication.')
 param lawReplicationLocation string = ''
 
+@description('Enable the isolated customer Web App slot-recovery scenario and its dedicated Application Insights component.')
+param enableSlotFailureScenario bool = false
+
 var suffix = uniqueString(resourceGroup().id)
 var lawCentralName = 'law-${namePrefix}-central-${take(suffix, 5)}'
 var lawAppInsightsName = 'law-${namePrefix}-appinsights-${take(suffix, 5)}'
-var appInsightsName = 'appi-${namePrefix}'
+var appInsightsName = 'appi-${namePrefix}-${take(suffix, 5)}'
+var customerAppInsightsName = '${appInsightsName}-customer'
 var amwName = 'amw-${namePrefix}'
 var vnetName = 'vnet-${namePrefix}'
 var nsgName = 'nsg-${namePrefix}'
@@ -41,12 +48,6 @@ var commonTags = {
   costCenter: 'demo'
 }
 
-// App Service (Stage B) is pinned to westeurope (no Basic App Service quota in
-// northeurope on the sponsored subs). The Event Hub below is the App Service's
-// diagnostic fan-out target, and Event Hub diag destinations MUST be in the same
-// region as the monitored resource — so it is co-located in westeurope too.
-var appServiceLocation = 'westeurope'
-
 module lawCentral '../modules/law.bicep' = {
   name: 'law-central'
   params: {
@@ -55,7 +56,7 @@ module lawCentral '../modules/law.bicep' = {
     dailyQuotaGb: dailyCapGb
     tags: commonTags
     // VM Insights and Container Insights are wired the modern way:
-    //  - VM Insights via the inline `dcr-${namePrefix}-vminsights` DCR + AMA on each VM.
+    //  - VM Insights via the shared `dcr-${namePrefix}-vminsights` DCR + AMA on each VM.
     //  - Container Insights via the AKS `omsagent` addon (Stage B) + Managed Prometheus DCR.
     // The legacy `Microsoft.OperationsManagement/solutions` workspace add-ons are intentionally
     // omitted; they are not required for these DCR/addon-driven pipelines.
@@ -80,6 +81,27 @@ module appInsights '../modules/appinsights.bicep' = {
     name: appInsightsName
     location: location
     workspaceId: lawAppInsights.outputs.id
+    tags: commonTags
+  }
+}
+
+module customerAppInsights '../modules/appinsights.bicep' = if (enableSlotFailureScenario) {
+  name: 'appi-customer'
+  params: {
+    name: customerAppInsightsName
+    location: location
+    workspaceId: lawAppInsights.outputs.id
+    tags: union(commonTags, { 'amlab-component': 'customer-web-app' })
+  }
+}
+
+module appInsightsObservability '../modules/appinsights-observability.bicep' = {
+  name: 'appinsights-observability'
+  params: {
+    location: location
+    namePrefix: namePrefix
+    appInsightsId: appInsights.outputs.id
+    customerAppInsightsId: enableSlotFailureScenario ? customerAppInsights!.outputs.id : appInsights.outputs.id
     tags: commonTags
   }
 }
@@ -145,61 +167,13 @@ module keyVault '../modules/keyvault.bicep' = {
   }
 }
 
-resource dcrVmInsights 'Microsoft.Insights/dataCollectionRules@2023-03-11' = {
-  name: dcrVmInsightsName
-  location: location
-  tags: commonTags
-  kind: 'Linux'
-  properties: {
-    dataSources: {
-      performanceCounters: [
-        {
-          name: 'VMInsightsPerfCounters'
-          streams: [
-            'Microsoft-InsightsMetrics'
-          ]
-          samplingFrequencyInSeconds: 60
-          counterSpecifiers: [
-            '\\VmInsights\\DetailedMetrics'
-          ]
-        }
-      ]
-      extensions: [
-        {
-          name: 'DependencyAgentDataSource'
-          streams: [
-            'Microsoft-ServiceMap'
-          ]
-          extensionName: 'DependencyAgent'
-        }
-      ]
-    }
-    destinations: {
-      logAnalytics: [
-        {
-          workspaceResourceId: lawCentral.outputs.id
-          name: 'centralLaw'
-        }
-      ]
-    }
-    dataFlows: [
-      {
-        streams: [
-          'Microsoft-InsightsMetrics'
-        ]
-        destinations: [
-          'centralLaw'
-        ]
-      }
-      {
-        streams: [
-          'Microsoft-ServiceMap'
-        ]
-        destinations: [
-          'centralLaw'
-        ]
-      }
-    ]
+module dcrVmInsights '../modules/vm-insights-dcr.bicep' = {
+  name: 'vm-insights-dcr'
+  params: {
+    name: dcrVmInsightsName
+    location: location
+    centralLawId: lawCentral.outputs.id
+    tags: commonTags
   }
 }
 
@@ -240,6 +214,16 @@ module kqlFunctions '../modules/kql-functions.bicep' = {
   }
 }
 
+module summaryRules '../modules/summary-rules.bicep' = {
+  name: 'summary-rules'
+  params: {
+    centralLawName: lawCentral.outputs.name
+    centralLawId: lawCentral.outputs.id
+    location: location
+    tags: commonTags
+  }
+}
+
 module workbook '../modules/workbook.bicep' = {
   name: 'workbook-traffic-lights'
   params: {
@@ -261,3 +245,6 @@ module costWorkbook '../modules/cost-workbook.bicep' = {
     tags: commonTags
   }
 }
+
+output customerAppInsightsName string = enableSlotFailureScenario ? customerAppInsightsName : ''
+output customerAppInsightsId string = enableSlotFailureScenario ? customerAppInsights!.outputs.id : ''

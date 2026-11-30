@@ -29,7 +29,7 @@ jobs:
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID || secrets.AZURE_TENANT_ID }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-azure-monitor-lab' }}
-      APPINSIGHTS_NAME: ${{ vars.APPINSIGHTS_NAME || 'appi-amlab' }}
+      APPINSIGHTS_NAME: ${{ vars.APPINSIGHTS_NAME }}
       ACTION_GROUP_NAME: ${{ vars.ACTION_GROUP_NAME || 'ag-amlab-email' }}
       AZURE_CORE_OUTPUT: none
     steps:

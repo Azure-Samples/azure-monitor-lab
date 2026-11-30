@@ -558,7 +558,8 @@ For a **new subscription without a lab**, first use **Actions > Deploy full
 Azure Monitor lab**, select `master`, uncheck **Only check availability and
 quota**, and type `DEPLOY`. This creates billable
 resources using `scripts/deploy.ps1`, including its preflight and post-deployment
-steps, then deploys the orders alert. It is not the alert-only workflow below.
+steps, then deploys the orders alert using the Application Insights name
+returned by that exact deployment. It is not the alert-only workflow below.
 The deployment identity needs Azure role/policy creation permissions (Owner
 for this disposable lab) and administrator-consented Microsoft Graph
 `Application.ReadWrite.All` and `User.Read.All` application permissions for
@@ -592,11 +593,23 @@ resource group or call deployment/post-deployment scripts. The region override
 also applies to an explicitly confirmed deployment, but does not change the
 template's separately pinned App Service or optional agent regions.
 
+For a **read-only existing-resource and identity check**, select both **Only
+check availability and quota** and **Inspect existing lab resources**, enter
+`CHECK`, and run on `master`. The workflow lists resource counts by type,
+reports Container Apps environment provisioning state, and validates the
+configured Grafana ID as an Entra user or group and console operator IDs as
+users. It needs resource group read access and Microsoft Graph `User.Read.All`
+and, for a Grafana group, `Group.Read.All` application permissions with
+administrator consent. It does not disclose identity IDs or customer data.
+It cannot establish whether telemetry, the application or the scenario works.
+
 Select **VM sizing > bsv2** to use `Standard_B2s_v2` (2 vCPU, 8 GiB)
-for both demo VMs, each AKS node and the autoscaling scale set. This also applies
-to the read-only preflight, including per-family and total vCPU demand.
-The original sizing remains the default. The scale set changes from one
-vCPU to two when Bsv2 is selected; account for its different cost and quota.
+for both demo VMs and the autoscaling scale set. AKS system nodes instead use
+the upstream default `Standard_EC4as_v5`: the updated lab preflight rejects
+B-series system nodes and requires at least four vCPUs. This mixed profile is
+not yet verified in Azure. The read-only preflight checks its actual family and
+regional quota; account for the different cost and demand. The original profile
+uses the upstream EC-series defaults.
 For direct PowerShell deployments, pass `-VmSize`, `-AksNodeVmSize` and
 `-VmssSize` to `scripts/deploy.ps1`; those exact values are passed to both
 preflight and ARM. This selection does not change the Terraform/staged defaults.
@@ -627,7 +640,7 @@ GitHub; they are not read by or copied to the interactive cloud terminal.
    If the identity already has subscription-wide Contributor, it can deploy,
    but an owner should narrow that assignment after granting the lab-scoped role.
 4. In **Settings > Secrets and variables > Actions > Variables**, add the
-   three required repository variables below. The three IDs may instead be
+   required repository variables below. The three IDs may instead be
    stored as Actions secrets with the **same names**; variables take precedence
    over secrets. Environment values in `azure-lab` may also be used and take
    precedence over repository values of the same kind.
@@ -638,11 +651,13 @@ GitHub; they are not read by or copied to the interactive cloud terminal.
 | `AZURE_TENANT_ID` | Lab directory/tenant ID |
 | `AZURE_SUBSCRIPTION_ID` | Existing lab subscription ID |
 | `AZURE_RESOURCE_GROUP` | Optional; defaults to `rg-azure-monitor-lab` |
-| `APPINSIGHTS_NAME` | Optional; defaults to `appi-amlab` |
+| `APPINSIGHTS_NAME` | Required; the exact Application Insights name returned by the lab deployment |
 | `ACTION_GROUP_NAME` | Optional; defaults to `ag-amlab-email` |
 
-The defaults match `lab.config.json.example` and `infra/main.bicep` with
-`namePrefix=amlab`. Override them if the deployed lab uses other names. The
+The resource group and action group defaults match `lab.config.json.example`
+with `namePrefix=amlab`; override them if the deployed lab uses other names.
+Application Insights now has a resource-group-derived suffix and must be
+specified explicitly. The
 workflow constructs both resource IDs within the configured subscription and
 resource group and fails if either does not exist; it does not search for or
 select another lab. The secret is supplied only to the login step, never

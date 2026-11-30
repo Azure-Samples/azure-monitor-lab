@@ -6,7 +6,7 @@
     "config": {
       "isWizard": false,
       "basics": {
-        "description": "**Azure Monitor Lab** — full portal deployment. Every setting is provided here in the UI; no local config file is required. Pick a **Resource group** and **Region**, then step through the tabs to tune workloads, monitoring, and advanced options. Sensible defaults are pre-filled everywhere.",
+        "description": "**Azure Monitor Lab** — full portal deployment. Pick a **Resource group** and **Region**, then step through the tabs to tune workloads, monitoring, and optional stages. Sensible defaults are pre-filled; optional integrations not shown here use their template defaults.",
         "resourceGroup": {
           "allowExisting": true,
           "constraints": {
@@ -15,7 +15,7 @@
         },
         "location": {
           "label": "Region",
-          "toolTip": "Azure region for all lab resources. northeurope is the recommended default. (The Health Model preview and AI stage pin to swedencentral, and the App Service pins to westeurope, automatically — regardless of this choice.)",
+          "toolTip": "Main lab region; the config example uses northeurope. The Health Model and AI stage use swedencentral. App Service defaults to francecentral on Workloads, and Observability Agent defaults to uksouth on Optional stages; both can be changed separately.",
           "resourceTypes": [
             "Microsoft.OperationalInsights/workspaces",
             "Microsoft.ContainerService/managedClusters"
@@ -24,6 +24,13 @@
       }
     },
     "basics": [
+      {
+        "name": "networkWatcherPrerequisite",
+        "type": "Microsoft.Common.TextBlock",
+        "options": {
+          "text": "Before deploying, prepare NetworkWatcher_<region> in NetworkWatcherRG for this subscription and selected Region using the README's Cloud Shell prerequisite step. Automatic Network Watcher enablement is not guaranteed. After deployment, run the Cloud Shell completion wrapper from the same release."
+        }
+      },
       {
         "name": "namePrefix",
         "type": "Microsoft.Common.TextBox",
@@ -34,6 +41,16 @@
           "required": true,
           "regex": "^[a-z0-9]{3,8}$",
           "validationMessage": "3-8 lowercase alphanumeric characters."
+        }
+      },
+      {
+        "name": "ownerTag",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Owner tag",
+        "defaultValue": "demo-lab",
+        "toolTip": "Value for the 'owner' tag applied to every resource.",
+        "constraints": {
+          "required": true
         }
       },
       {
@@ -131,24 +148,48 @@
             "name": "vmSize",
             "type": "Microsoft.Common.TextBox",
             "label": "VM size",
-            "defaultValue": "Standard_B2s",
-            "toolTip": "VM size for the demo VMs (kept small for a lab).",
+            "defaultValue": "Standard_EC2as_v5",
+            "toolTip": "Confidential-compute size for the demo VMs. Check regional eligibility and quota; these sizes are not burstable.",
             "constraints": {
               "required": true,
               "regex": "^[A-Za-z0-9_]+$",
-              "validationMessage": "Enter a valid VM SKU, e.g. Standard_B2s."
+              "validationMessage": "Enter a compatible confidential VM SKU, e.g. Standard_EC2as_v5."
             }
           },
           {
             "name": "aksNodeVmSize",
             "type": "Microsoft.Common.TextBox",
             "label": "AKS node VM size",
-            "defaultValue": "Standard_B2s",
-            "toolTip": "VM size for AKS nodes.",
+            "defaultValue": "Standard_EC4as_v5",
+            "toolTip": "AKS system-node size. Use a supported non-B-series SKU with at least 4 vCPUs and 4 GiB RAM; check regional eligibility and quota.",
             "constraints": {
               "required": true,
               "regex": "^[A-Za-z0-9_]+$",
-              "validationMessage": "Enter a valid VM SKU, e.g. Standard_B2s."
+              "validationMessage": "Enter an AKS-supported system-node SKU, e.g. Standard_EC4as_v5."
+            }
+          },
+          {
+            "name": "vmssSize",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Predictive autoscale VMSS size",
+            "defaultValue": "Standard_EC2as_v5",
+            "toolTip": "Confidential-compute size for the predictive-autoscale scale set. Check regional eligibility and quota.",
+            "constraints": {
+              "required": true,
+              "regex": "^[A-Za-z0-9_]+$",
+              "validationMessage": "Enter a compatible confidential VM SKU, e.g. Standard_EC2as_v5."
+            }
+          },
+          {
+            "name": "appServiceLocation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "App Service dependency region",
+            "defaultValue": "francecentral",
+            "toolTip": "Region for App Service and its co-located diagnostic Storage and Event Hub dependencies.",
+            "constraints": {
+              "required": true,
+              "regex": "^[a-z0-9]+$",
+              "validationMessage": "Enter an Azure region code, e.g. westeurope."
             }
           },
           {
@@ -157,7 +198,7 @@
             "min": 1,
             "max": 5,
             "label": "AKS node count",
-            "defaultValue": 1,
+            "defaultValue": 2,
             "showStepMarkers": true,
             "toolTip": "Number of nodes in the AKS node pool.",
             "constraints": {
@@ -176,9 +217,9 @@
             "min": 1,
             "max": 10,
             "label": "Daily ingestion cap (GB)",
-            "defaultValue": 1,
+            "defaultValue": 3,
             "showStepMarkers": true,
-            "toolTip": "Daily ingestion cap on the central Log Analytics workspace.",
+            "toolTip": "Daily ingestion cap on each Log Analytics workspace: central and Application Insights.",
             "constraints": {
               "required": true
             }
@@ -267,96 +308,130 @@
         ]
       },
       {
-        "name": "advanced",
-        "label": "Advanced",
+        "name": "stages",
+        "label": "Optional stages",
         "elements": [
           {
-            "name": "grafanaAdminObjectId",
-            "type": "Microsoft.Common.TextBox",
-            "label": "Grafana administrator object ID (optional)",
-            "defaultValue": "",
-            "toolTip": "Leave empty to grant your deployment identity Grafana Admin. For automation or a different lab operator, enter the Microsoft Entra user or group object ID, not an application client ID.",
-            "constraints": {
-              "required": false,
-              "regex": "^$|^(?!00000000-0000-0000-0000-000000000000$)[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-              "validationMessage": "Enter a nonzero Microsoft Entra user or group object ID in GUID format, or leave empty."
-            }
-          },
-          {
-            "name": "ownerTag",
-            "type": "Microsoft.Common.TextBox",
-            "label": "Owner tag",
-            "defaultValue": "demo-lab",
-            "toolTip": "Value for the 'owner' tag applied to every resource.",
-            "constraints": {
-              "required": true
-            }
-          },
-          {
-            "name": "appServiceRepoUrl",
-            "type": "Microsoft.Common.TextBox",
-            "label": "App Service sample repo URL",
-            "defaultValue": "https://github.com/Azure-Samples/dotnetcore-docs-hello-world-linux",
-            "toolTip": "Public GitHub repo deployed to the App Service.",
-            "constraints": {
-              "required": true,
-              "regex": "^https://.+",
-              "validationMessage": "Enter a valid https:// URL."
-            }
-          },
-          {
-            "name": "siemWebhookUrl",
-            "type": "Microsoft.Common.TextBox",
-            "label": "SIEM / Teams webhook URL (optional)",
-            "defaultValue": "",
-            "toolTip": "Optional secondary SIEM/Teams webhook added to the Action Group. Leave empty to skip.",
-            "constraints": {
-              "required": false
+            "name": "stageSelectionInfo",
+            "type": "Microsoft.Common.TextBlock",
+            "options": {
+              "text": "Core stages A-E deploy together. Configure their individual features on Workloads and Monitoring & cost. Enable any optional stages below; all are off by default and can add charges. After deployment, run the README's Cloud Shell completion step and review any remaining manual actions."
             }
           },
           {
             "name": "enableAi",
             "type": "Microsoft.Common.CheckBox",
-            "label": "Enable optional AI stage",
+            "label": "Enable AI stage (Microsoft Foundry)",
             "defaultValue": false,
             "toolTip": "Deploys Microsoft Foundry, four billable model deployments, AI monitoring, alerts, and an AI FinOps workbook in swedencentral. Off by default."
           },
           {
             "name": "aiPostDeployInfo",
             "type": "Microsoft.Common.TextBlock",
-            "visible": "[equals(steps('advanced').enableAi, true)]",
+            "visible": "[equals(steps('stages').enableAi, true)]",
             "options": {
-              "text": "The AI stage deploys billable Microsoft Foundry models in swedencentral. The portal deployment creates the infrastructure only. After deployment, run ./scripts/setup-ai.ps1 -ResourceGroup <resource-group> to create the agents and generate simulated traffic."
+              "text": "The AI stage deploys billable Microsoft Foundry models in swedencentral. The portal creates the infrastructure; Cloud Shell completion prepares the agents. Follow the README's separate optional AI traffic step to generate telemetry."
+            }
+          },
+          {
+            "name": "enableHealthModelDemo",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Enable Health Model Demo (Café and lab user flows)",
+            "defaultValue": false,
+            "toolTip": "Adds a billable Standard S1 or S2 Café app, private storage/networking, monitoring and two health models. Check regional quota for the selected plan. Cloud Shell completion publishes the app and connects the Control Center. Off by default."
+          },
+          {
+            "name": "healthModelDemoCafeLocation",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Health Model Demo Café App Service region",
+            "defaultValue": "francecentral",
+            "visible": "[equals(steps('stages').enableHealthModelDemo, true)]",
+            "toolTip": "Independent of the core App Service region. Requires quota for the selected Café plan in this region. Keep the existing region when redeploying a Café.",
+            "constraints": {
+              "required": "[equals(steps('stages').enableHealthModelDemo, true)]",
+              "regex": "^[a-z0-9]+$",
+              "validationMessage": "Enter an Azure region code, e.g. westeurope."
+            }
+          },
+          {
+            "name": "healthModelDemoCafePlanSku",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Café App Service plan",
+            "defaultValue": "Standard S1 (default)",
+            "visible": "[equals(steps('stages').enableHealthModelDemo, true)]",
+            "toolTip": "Choose Standard S2 if S1 quota is unavailable in the Café region. S2 costs more and resizes an existing Café plan on redeployment; check regional quota before deploying.",
+            "constraints": {
+              "allowedValues": [
+                { "label": "Standard S1 (default)", "value": "S1" },
+                { "label": "Standard S2", "value": "S2" }
+              ],
+              "required": true
+            }
+          },
+          {
+            "name": "enableFabric",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Enable Fabric stage (Real-Time Intelligence)",
+            "defaultValue": false,
+            "toolTip": "Deploys an F2 Fabric capacity pinned to swedencentral. Indicative PAYG retail cost while active: about $0.36/hour, $8.64/day, or $262.80/month. Actual pricing varies; OneLake storage and other meters can add cost. Off by default."
+          },
+          {
+            "name": "fabricAdminEmail",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Fabric administrator UPN",
+            "defaultValue": "",
+            "toolTip": "Microsoft Entra user UPN in the selected subscription tenant. Replace the fictitious example admin@example.com with your tenant's user UPN. Do not use an external notification alias.",
+            "constraints": {
+              "required": "[equals(steps('stages').enableFabric, true)]",
+              "regex": "^[^@\\s]+@[^@\\s]+$",
+              "validationMessage": "Enter a Microsoft Entra user UPN from the deployment tenant."
+            },
+            "visible": "[equals(steps('stages').enableFabric, true)]"
+          },
+          {
+            "name": "fabricPostDeployInfo",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": "[equals(steps('stages').enableFabric, true)]",
+            "options": {
+              "text": "Cost warning: Fabric F2 is pinned to swedencentral and bills while active at an indicative PAYG retail cost of about $0.36/hour, $8.64/day, or $262.80/month. Actual pricing varies and additional Fabric usage may add charges. The deployment creates only the ARM capacity. The README's Cloud Shell completion wrapper detects it and runs Fabric SaaS setup. Review its manual-action results and suspend the capacity when the demo is idle."
             }
           },
           {
             "name": "enableSreAgent",
             "type": "Microsoft.Common.CheckBox",
-            "label": "Enable optional SRE Agent stage",
+            "label": "Enable SRE Agent stage (incident investigation)",
             "defaultValue": false,
             "toolTip": "Deploys the preview Azure SRE Agent and connectors in swedencentral. Active usage is billable and always-on billing can begin after an eligible trial. Requires subscription-level role-assignment permission."
           },
           {
             "name": "sreAgentInfo",
             "type": "Microsoft.Common.TextBlock",
-            "visible": "[equals(steps('advanced').enableSreAgent, true)]",
+            "visible": "[equals(steps('stages').enableSreAgent, true)]",
             "options": {
-              "text": "Azure SRE Agent uses a preview API, is pinned to swedencentral, and creates a subscription-scope Monitoring Contributor assignment for its connector identity. After deployment, run ./scripts/setup-sre-agent.ps1 -SubscriptionId <subscription-id> -ResourceGroup <resource-group> to validate the agent and print its portal URL. Delete the agent before the trial ends if you do not intend to continue with paid usage. Custom investigators and response plans are configured after deployment."
+              "text": "Azure SRE Agent uses a preview API, is pinned to swedencentral, and creates a subscription-scope Monitoring Contributor assignment for its connector identity. Cloud Shell completion validates the agent and prints its portal URL. Delete the agent before the trial ends if you do not intend to continue with paid usage. Custom investigators and response plans are configured after deployment."
             }
           },
           {
             "name": "enableObservabilityAgent",
             "type": "Microsoft.Common.CheckBox",
-            "label": "Enable Azure Copilot Observability Agent",
+            "label": "Enable Observability Agent stage (autonomous operations)",
             "defaultValue": false,
-            "toolTip": "Deploys the preview Observability Agent, a dedicated Azure Monitor workspace, autonomous alert correlation, and least-privilege RBAC. Chat and deep investigations consume Azure Agent Credits."
+            "toolTip": "Deploys the preview Azure Copilot Observability Agent, a dedicated Azure Monitor workspace, autonomous alert correlation, and least-privilege RBAC. Chat and deep investigations consume Azure Agent Credits."
+          },
+          {
+            "name": "observabilityAgentInventory",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(subscription().id, '/providers/Microsoft.Monitor/observabilityAgents?api-version=2026-05-01-preview')]"
+            }
           },
           {
             "name": "observabilityAgentLocation",
             "type": "Microsoft.Common.DropDown",
             "label": "Observability Agent region",
-            "defaultValue": "westeurope",
-            "visible": "[equals(steps('advanced').enableObservabilityAgent, true)]",
+            "defaultValue": "UK South",
+            "visible": "[equals(steps('stages').enableObservabilityAgent, true)]",
             "toolTip": "The agent and its Azure Monitor workspace must share a supported region.",
             "constraints": {
               "allowedValues": [
@@ -374,19 +449,93 @@
             }
           },
           {
+            "name": "observabilityAgentQuota",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Observability Agent quota check (automatic)",
+            "defaultValue": "[if(and(equals(string(take(coalesce(steps('stages').observabilityAgentInventory.value, parse('{}')), 0)), '[]'), empty(coalesce(steps('stages').observabilityAgentInventory.nextLink, '')), empty(coalesce(steps('stages').observabilityAgentInventory.error, parse('{}')))), concat(string(length(coalesce(steps('stages').observabilityAgentInventory.value, parse('[]')))), ' / 5 agents in subscription'), 'Subscription inventory unavailable or incomplete')]",
+            "visible": "[equals(steps('stages').enableObservabilityAgent, true)]",
+            "toolTip": "This status comes from a read-only subscription query. Validation uses the API response, not this field's text. No existing agent is deleted or reused automatically.",
+            "constraints": {
+              "required": true,
+              "validations": [
+                {
+                  "isValid": "[if(equals(steps('stages').enableObservabilityAgent, true), and(equals(string(take(coalesce(steps('stages').observabilityAgentInventory.value, parse('{}')), 0)), '[]'), empty(coalesce(steps('stages').observabilityAgentInventory.nextLink, '')), empty(coalesce(steps('stages').observabilityAgentInventory.error, parse('{}')))), true)]",
+                  "message": "Could not verify the complete Observability Agent inventory. Check subscription read access and provider registration, then reopen this deployment, or disable this optional stage. An unavailable or paginated response is not treated as spare quota."
+                },
+                {
+                  "isValid": "[if(equals(steps('stages').enableObservabilityAgent, true), less(length(coalesce(steps('stages').observabilityAgentInventory.value, parse('[]'))), 5), true)]",
+                  "message": "The preview allows at most five Observability Agents per subscription. Disable this optional stage or explicitly remove an unneeded agent before deploying. This conservative portal check also blocks updates at the limit; the scripted path is available for existing-lab updates."
+                }
+              ]
+            }
+          },
+          {
             "name": "enableObservabilityAgentAutomaticInvestigation",
             "type": "Microsoft.Common.CheckBox",
             "label": "Automatically investigate agent-created issues",
             "defaultValue": false,
-            "visible": "[equals(steps('advanced').enableObservabilityAgent, true)]",
+            "visible": "[equals(steps('stages').enableObservabilityAgent, true)]",
             "toolTip": "Billable deep investigations run automatically for every issue the agent creates. Leave off for cost-controlled demos."
           },
           {
             "name": "observabilityAgentInfo",
             "type": "Microsoft.Common.TextBlock",
-            "visible": "[equals(steps('advanced').enableObservabilityAgent, true)]",
+            "visible": "[equals(steps('stages').enableObservabilityAgent, true)]",
             "options": {
-              "text": "Azure Copilot Observability Agent autonomous operations are in preview. The deployment creates a dedicated Azure Monitor workspace, grants Issue Contributor there and Monitoring Reader at subscription scope, and monitors this lab's Application Insights resource. Alert correlation is automatic; deep investigation remains manual unless explicitly enabled."
+              "text": "Azure Copilot Observability Agent autonomous operations are in preview. The deployment creates a dedicated Azure Monitor workspace, grants Issue Contributor there and Monitoring Reader directly on this lab's Application Insights resource, and monitors that resource. Cloud Shell completion validates the deployed agent. Alert correlation is automatic; deep investigation remains manual unless explicitly enabled."
+            }
+          },
+          {
+            "name": "enableSlotFailureScenario",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Enable customer application (slot recovery)",
+            "defaultValue": false,
+            "toolTip": "Automatically uses the Standard S2 plan with one worker, provisions a dedicated customer app and broken slot, and allows an approved Control Center action to swap only that customer app."
+          },
+          {
+            "name": "slotFailureScenarioInfo",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": "[equals(steps('stages').enableSlotFailureScenario, true)]",
+            "options": {
+              "text": "This option automatically uses Standard S2 with one worker and increases App Service cost. The broken slot is isolated to the dedicated customer app; the Control Center stays available. Recovery must be performed externally with Azure SRE Agent in Review mode or the documented GitHub Copilot CLI workflow."
+            }
+          },
+          {
+            "name": "enableCustomerDependencies",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Enable real customer SQL, orders queue and processor",
+            "defaultValue": false,
+            "visible": "[equals(steps('stages').enableSlotFailureScenario, true)]",
+            "toolTip": "Requires the dedicated customer app/workload stage. Creates billable SQL Basic (2GB), Service Bus Standard (orders queue 1GB), Flex Consumption worker (40 maximum instances), identity storage and private SQL networking. Explicit operator SQL bootstrap and worker ZIP publication are required afterward."
+          },
+          {
+            "name": "sqlEntraAdminObjectId",
+            "type": "Microsoft.Common.TextBox",
+            "label": "SQL Microsoft Entra administrator group object ID",
+            "defaultValue": "",
+            "visible": "[and(steps('stages').enableSlotFailureScenario, steps('stages').enableCustomerDependencies)]",
+            "toolTip": "Object ID of the Microsoft Entra group selected as SQL administrator. The administrator type is automatically Group. This is not a subscription ID, tenant ID or application client ID. Required only when both customer scenario options are enabled.",
+            "constraints": {
+              "required": "[and(steps('stages').enableSlotFailureScenario, steps('stages').enableCustomerDependencies)]",
+              "regex": "^(?!00000000-0000-0000-0000-000000000000$)[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "validationMessage": "Supply the administrator group's nonzero Entra object ID, not a client ID."
+            }
+          },
+          {
+            "name": "sqlEntraAdminName",
+            "type": "Microsoft.Common.TextBox",
+            "label": "SQL Microsoft Entra administrator group name",
+            "defaultValue": "",
+            "visible": "[and(steps('stages').enableSlotFailureScenario, steps('stages').enableCustomerDependencies)]",
+            "toolTip": "Name of the selected SQL administrator group. Complete post-deployment setup as a member of this group.",
+            "constraints": { "required": "[and(steps('stages').enableSlotFailureScenario, steps('stages').enableCustomerDependencies)]" }
+          },
+          {
+            "name": "sqlEntraAdminInfo",
+            "type": "Microsoft.Common.TextBlock",
+            "visible": "[and(steps('stages').enableSlotFailureScenario, steps('stages').enableCustomerDependencies)]",
+            "options": {
+              "text": "Customer SQL uses Microsoft Entra authentication only and automatically selects a Group administrator: provide the administrator group's object ID and name above, not a SQL password. Azure subscription ownership does not automatically grant SQL database administration. Run Cloud Shell completion as a member of this group. These details are not needed when customer SQL dependencies are disabled."
             }
           }
         ]
@@ -403,6 +552,8 @@
       "deployWindowsVm": "[steps('workloads').deployWindowsVm]",
       "vmSize": "[steps('workloads').vmSize]",
       "aksNodeVmSize": "[steps('workloads').aksNodeVmSize]",
+      "vmssSize": "[steps('workloads').vmssSize]",
+      "appServiceLocation": "[steps('workloads').appServiceLocation]",
       "aksNodeCount": "[steps('workloads').aksNodeCount]",
       "dailyCapGb": "[steps('monitoring').dailyCapGb]",
       "enableSentinel": "[steps('monitoring').enableSentinel]",
@@ -410,15 +561,21 @@
       "enableMetricsExportDcr": "[steps('monitoring').enableMetricsExportDcr]",
       "enableLawReplication": "[steps('monitoring').enableLawReplication]",
       "lawReplicationLocation": "[steps('monitoring').lawReplicationLocation]",
-      "ownerTag": "[steps('advanced').ownerTag]",
-      "grafanaAdminObjectId": "[steps('advanced').grafanaAdminObjectId]",
-      "appServiceRepoUrl": "[steps('advanced').appServiceRepoUrl]",
-      "siemWebhookUrl": "[steps('advanced').siemWebhookUrl]",
-      "enableAi": "[steps('advanced').enableAi]",
-      "enableSreAgent": "[steps('advanced').enableSreAgent]",
-      "enableObservabilityAgent": "[steps('advanced').enableObservabilityAgent]",
-      "observabilityAgentLocation": "[steps('advanced').observabilityAgentLocation]",
-      "enableObservabilityAgentAutomaticInvestigation": "[steps('advanced').enableObservabilityAgentAutomaticInvestigation]"
+      "ownerTag": "[basics('ownerTag')]",
+      "enableAi": "[steps('stages').enableAi]",
+      "enableFabric": "[steps('stages').enableFabric]",
+      "enableHealthModelDemo": "[steps('stages').enableHealthModelDemo]",
+      "healthModelDemoCafeLocation": "[steps('stages').healthModelDemoCafeLocation]",
+      "healthModelDemoCafePlanSku": "[steps('stages').healthModelDemoCafePlanSku]",
+      "fabricAdminEmail": "[steps('stages').fabricAdminEmail]",
+      "enableSreAgent": "[steps('stages').enableSreAgent]",
+      "enableSlotFailureScenario": "[steps('stages').enableSlotFailureScenario]",
+      "enableCustomerDependencies": "[and(steps('stages').enableSlotFailureScenario, steps('stages').enableCustomerDependencies)]",
+      "sqlEntraAdminObjectId": "[steps('stages').sqlEntraAdminObjectId]",
+      "sqlEntraAdminName": "[steps('stages').sqlEntraAdminName]",
+      "enableObservabilityAgent": "[steps('stages').enableObservabilityAgent]",
+      "observabilityAgentLocation": "[steps('stages').observabilityAgentLocation]",
+      "enableObservabilityAgentAutomaticInvestigation": "[steps('stages').enableObservabilityAgentAutomaticInvestigation]"
     }
   }
 }

@@ -11,10 +11,26 @@ targetScope = 'resourceGroup'
 @description('Azure region for all resources.')
 param location string = resourceGroup().location
 
+@description('Region for App Service and its co-located diagnostic Storage and Event Hub dependencies.')
+param appServiceLocation string = 'westeurope'
+
 @description('Short prefix used to build resource names. Lowercase, 3-8 chars.')
 @minLength(3)
 @maxLength(8)
 param namePrefix string = 'amlab'
+
+@description('Deploy the optional Cafe workload and Cafe/lab user-flow health models. Does not change the baseline health model.')
+param enableHealthModelDemo bool = false
+
+@description('Cafe workload region. Keep the existing standalone workload region when adopting it.')
+param healthModelDemoCafeLocation string = 'francecentral'
+
+@description('Standard App Service plan SKU for the Cafe workload. Select S2 only with available quota.')
+@allowed(['S1', 'S2'])
+param healthModelDemoCafePlanSku string = 'S1'
+
+@description('Optional existing Cafe RG Monitoring Reader assignment GUID. Empty uses non-conflicting resource-scoped read access.')
+param healthModelDemoCafeMonitoringReaderAssignmentName string = ''
 
 @description('Email address that receives Action Group notifications.')
 param alertEmail string
@@ -35,20 +51,20 @@ param deployLinuxVm bool = true
 @description('Collect default OpenTelemetry guest metrics in the Azure Monitor workspace for the demo VMs, alongside classic VM Insights. Does not apply to VM Scale Sets.')
 param enableVmOtelMetrics bool = true
 
-@description('Daily ingestion cap (GB) on the central Log Analytics workspace. Set to -1 to disable.')
-param dailyCapGb int = 1
+@description('Daily ingestion cap (GB) on each of the central and Application Insights Log Analytics workspaces. Set to -1 to disable.')
+param dailyCapGb int = 3
 
 @description('VM size (kept small for a demo lab).')
-param vmSize string = 'Standard_B2s'
+param vmSize string = 'Standard_EC2as_v5'
 
 @description('AKS node VM size.')
-param aksNodeVmSize string = 'Standard_B2s'
+param aksNodeVmSize string = 'Standard_EC4as_v5'
 
-@description('VM size for the predictive-autoscale scale set.')
-param vmssSize string = 'Standard_B1s'
+@description('Predictive-autoscale VMSS instance size.')
+param vmssSize string = 'Standard_EC2as_v5'
 
 @description('AKS node count.')
-param aksNodeCount int = 1
+param aksNodeCount int = 2
 
 @description('Optional Microsoft Entra object ID of the Grafana lab operator or group. Empty grants Grafana Admin to the deployment identity; set explicitly for CI deployments.')
 param grafanaAdminObjectId string = ''
@@ -84,6 +100,19 @@ param enableAi bool = false
 @description('Deploy Azure SRE Agent in Sweden Central with Azure Monitor, Application Insights, and Log Analytics connectors. Off by default (billable usage).')
 param enableSreAgent bool = false
 
+@description('Enable the isolated customer Web App slot-recovery scenario. Reuses the lab App Service plan with configurable Standard S2 (one worker) instead of the baseline S1. Off by default.')
+param enableSlotFailureScenario bool = false
+
+@description('Opt-in real customer SQL/Service Bus/Functions dependencies. Requires enableSlotFailureScenario and Stage B.')
+param enableCustomerDependencies bool = false
+@description('Explicit Microsoft Entra SQL administrator object ID; required when customer dependencies are enabled.')
+param sqlEntraAdminObjectId string = ''
+param sqlEntraAdminName string = ''
+@allowed(['User', 'Group', 'Application'])
+param sqlEntraAdminType string = 'Group'
+@allowed(['S1', 'S2', 'S3'])
+param slotAppServicePlanSku string = 'S2'
+
 @description('Deploy Azure Copilot Observability Agent with autonomous alert correlation. Off by default (preview and billable agent operations).')
 param enableObservabilityAgent bool = false
 
@@ -106,10 +135,20 @@ param enableObservabilityAgentAutomaticInvestigation bool = false
 
 @description('Natural-language guidance for Observability Agent alert correlation and issue creation.')
 @maxLength(8192)
-param observabilityAgentInstructions string = 'Correlate alerts for the lab application and its dependencies when they describe the same customer impact. Keep unrelated infrastructure alerts separate. Always create an issue for severity 1 or severity 2 agent task failures. Add [OPS-REVIEW] to issue titles.'
+param observabilityAgentInstructions string = 'Act as the trace specialist for the lab application. Correlate alerts only when they describe the same customer impact and keep unrelated infrastructure alerts separate. Always create an issue for severity 1 or severity 2 agent task or efficiency failures and add [OPS-REVIEW] to the title. Reconstruct the Application Insights request, agent, model, handoff, and tool hierarchy; report technical, task, performance, and trace health separately. Produce an SRE handoff packet with customer impact, likely fault domain and confidence, three timestamped evidence points with sources, the smallest safe correction, rollback conditions, missing evidence, and fixed-run verification criteria. Do not claim remediation or incident closure.'
 
 @description('Model Router deployment version for the AI feature. VERIFY for your region with "az cognitiveservices account list-models".')
 param routerModelVersion string = '2025-08-07'
+
+@description('Enable the optional Microsoft Fabric F2 capacity. Off by default. F2 is pinned to swedencentral and costs about $0.36/hour ($262.80/month PAYG) while active.')
+param enableFabric bool = false
+
+@description('Microsoft Entra user UPN that administers the Fabric capacity. Must be a user in the deployment tenant, not an external notification address.')
+param fabricAdminEmail string = ''
+
+var validatedFabricAdminEmail = !enableFabric || (!empty(fabricAdminEmail) && contains(fabricAdminEmail, '@'))
+  ? fabricAdminEmail
+  : fail('fabricAdminEmail is required when enableFabric is true and must be a Microsoft Entra user UPN in the deployment tenant.')
 
 // ---------------------------------------------------------------------------------
 // Naming
@@ -117,7 +156,8 @@ param routerModelVersion string = '2025-08-07'
 var suffix              = uniqueString(resourceGroup().id)
 var lawCentralName      = 'law-${namePrefix}-central-${take(suffix, 5)}'
 var lawAppInsightsName  = 'law-${namePrefix}-appinsights-${take(suffix, 5)}'
-var appInsightsName     = 'appi-${namePrefix}'
+var appInsightsName     = 'appi-${namePrefix}-${take(suffix, 5)}'
+var customerAppInsightsName = '${appInsightsName}-customer'
 var amwName             = 'amw-${namePrefix}'
 var grafanaName         = 'amg-${namePrefix}-${take(suffix, 4)}'
 var vnetName            = 'vnet-${namePrefix}'
@@ -128,6 +168,7 @@ var aksName             = 'aks-${namePrefix}'
 var aksDnsPrefix        = '${namePrefix}-${take(suffix, 6)}'
 var appPlanName         = 'plan-${namePrefix}'
 var webAppName          = 'app-${namePrefix}-${take(suffix, 5)}'
+var customerWebAppName  = 'app-${namePrefix}-${take(suffix, 5)}-customer'
 var actionGroupName     = 'ag-${namePrefix}-email'
 var workbookName        = 'wb-${namePrefix}-trafficlights'
 var dcrVmInsightsName   = 'dcr-${namePrefix}-vminsights'
@@ -136,7 +177,7 @@ var dcrPrometheusName   = 'dcr-${namePrefix}-prometheus'
 var dceName             = 'dce-${namePrefix}'
 var vmssName            = 'vmss-${namePrefix}'
 var storageAccountName  = 'st${namePrefix}${take(suffix, 8)}'
-// Dedicated storage co-located with the App Service (westeurope) for its archive diag
+// Dedicated storage co-located with the App Service for its archive diag
 // setting — storage diag destinations must match the source region.
 var appDiagStorageName  = 'stapp${namePrefix}${take(suffix, 8)}'
 var eventHubNsName      = 'evhns-${namePrefix}-${take(suffix, 5)}'
@@ -145,18 +186,18 @@ var costWorkbookName    = 'wb-${namePrefix}-cost'
 var sliUamiName         = 'id-sli-${namePrefix}'
 var platformLogsDcrName = 'dcr-${namePrefix}-platformlogs'
 var metricsExportDcrName = 'dcr-${namePrefix}-metricsexport'
+var fabricCapacityName  = toLower('fab${namePrefix}${take(suffix, 8)}')
 var sreAgentName         = 'sre-${namePrefix}-${take(suffix, 5)}'
 var observabilityAgentName = 'obs-${namePrefix}-${take(suffix, 5)}'
 var observabilityAgentMonitoringAccountName = 'amw-${namePrefix}-obs'
 
 // AI feature (Foundry) is pinned to swedencentral, independent of the lab region —
-// the gpt-5-* / model-router SKUs + Foundry portal + CloudHealth preview are region-limited.
+// the gpt-5-* / model-router SKUs + Foundry portal + CloudHealth are region-limited.
 var aiLocation = 'swedencentral'
 
-// App Service is pinned to westeurope, independent of the lab region — the sponsored
-// lab subscriptions have no Basic (B1) App Service quota in northeurope, so the plan
-// would fail ARM preflight there. westeurope has unlimited Basic quota.
-var appServiceLocation = 'westeurope'
+// Fabric F2 is pinned independently from the main lab region. The capacity is
+// expensive while active, so it is opt-in and can be suspended after demos.
+var fabricLocation = 'swedencentral'
 
 var commonTags = {
   owner: ownerTag
@@ -203,6 +244,27 @@ module appInsights 'modules/appinsights.bicep' = {
   }
 }
 
+module customerAppInsights 'modules/appinsights.bicep' = if (enableSlotFailureScenario) {
+  name: 'appi-customer'
+  params: {
+    name: customerAppInsightsName
+    location: location
+    workspaceId: lawAppInsights.outputs.id
+    tags: union(commonTags, { 'amlab-component': 'customer-web-app' })
+  }
+}
+
+module appInsightsObservability 'modules/appinsights-observability.bicep' = {
+  name: 'appinsights-observability'
+  params: {
+    location: location
+    namePrefix: namePrefix
+    appInsightsId: appInsights.outputs.id
+    customerAppInsightsId: enableSlotFailureScenario ? customerAppInsights!.outputs.id : appInsights.outputs.id
+    tags: commonTags
+  }
+}
+
 module observabilityAgent 'modules/observability-agent.bicep' = if (enableObservabilityAgent) {
   name: 'observability-agent'
   params: {
@@ -216,11 +278,11 @@ module observabilityAgent 'modules/observability-agent.bicep' = if (enableObserv
   }
 }
 
-module observabilityAgentSubscriptionRbac 'modules/observability-agent-subscription-rbac.bicep' = if (enableObservabilityAgent) {
-  name: 'observability-agent-subscription-rbac'
-  scope: subscription()
+module observabilityAgentResourceRbac 'modules/observability-agent-resource-rbac.bicep' = if (enableObservabilityAgent) {
+  name: 'observability-agent-resource-rbac'
   params: {
     principalId: observabilityAgent!.outputs.principalId
+    appInsightsName: appInsightsName
   }
 }
 
@@ -233,12 +295,14 @@ module sreAgent 'modules/sre-agent.bicep' = if (enableSreAgent) {
     appInsightsConnectionString: appInsights.outputs.connectionString
     logAnalyticsId: lawCentral.outputs.id
     managedResourceGroupId: resourceGroup().id
+    slotWebAppId: enableSlotFailureScenario ? customerWebApp!.outputs.webAppId : ''
+    enableSlotFailureScenario: enableSlotFailureScenario
     tags: commonTags
   }
 }
 
 module sreAgentSubscriptionRbac 'modules/sre-agent-subscription-rbac.bicep' = if (enableSreAgent) {
-  name: 'sre-agent-subscription-rbac'
+  name: 'sre-agent-subscription-rbac-${uniqueString(resourceGroup().id, resourceGroup().location)}'
   scope: subscription()
   params: {
     principalId: sreAgent!.outputs.systemPrincipalId
@@ -297,7 +361,7 @@ module storageAccount 'modules/storage-account.bicep' = {
 }
 
 // Dedicated storage for the App Service archive-to-blob diag setting, co-located with
-// the App Service in westeurope (storage diag destinations must match the source region).
+// the App Service (storage diag destinations must match the source region).
 module appDiagStorage 'modules/storage-account.bicep' = {
   name: 'app-diag-storage'
   params: {
@@ -310,7 +374,7 @@ module appDiagStorage 'modules/storage-account.bicep' = {
 
 // ---------------------------------------------------------------------------------
 // FEATURE — Event Hub Namespace (diag fan-out destination + data-export option).
-// Pinned to the App Service region (westeurope): its only consumer is the App Service
+// Pinned to the App Service region: its only consumer is the App Service
 // 'stream-to-eventhub' diag setting, and Event Hub diag destinations MUST be in the
 // same region as the monitored resource.
 // ---------------------------------------------------------------------------------
@@ -339,49 +403,15 @@ module keyVault 'modules/keyvault.bicep' = {
 
 // ---------------------------------------------------------------------------------
 // Data Collection Rule for VM Insights (Performance + Map data) -> central LAW
-// Depends on the VMInsights solution being installed on the LAW first.
+// Waits for the LAW module, then retries transient output-table activation failures.
 // ---------------------------------------------------------------------------------
-resource dcrVmInsights 'Microsoft.Insights/dataCollectionRules@2023-03-11' = {
-  name: dcrVmInsightsName
-  location: location
-  tags: commonTags
-  kind: 'Linux'
-  properties: {
-    dataSources: {
-      performanceCounters: [
-        {
-          name: 'VMInsightsPerfCounters'
-          streams: [ 'Microsoft-InsightsMetrics' ]
-          samplingFrequencyInSeconds: 60
-          counterSpecifiers: [ '\\VmInsights\\DetailedMetrics' ]
-        }
-      ]
-      extensions: [
-        {
-          name: 'DependencyAgentDataSource'
-          streams: [ 'Microsoft-ServiceMap' ]
-          extensionName: 'DependencyAgent'
-        }
-      ]
-    }
-    destinations: {
-      logAnalytics: [
-        {
-          workspaceResourceId: lawCentral.outputs.id
-          name: 'centralLaw'
-        }
-      ]
-    }
-    dataFlows: [
-      {
-        streams: [ 'Microsoft-InsightsMetrics' ]
-        destinations: [ 'centralLaw' ]
-      }
-      {
-        streams: [ 'Microsoft-ServiceMap' ]
-        destinations: [ 'centralLaw' ]
-      }
-    ]
+module dcrVmInsights 'modules/vm-insights-dcr.bicep' = {
+  name: 'vm-insights-dcr'
+  params: {
+    name: dcrVmInsightsName
+    location: location
+    centralLawId: lawCentral.outputs.id
+    tags: commonTags
   }
 }
 
@@ -423,7 +453,7 @@ module vmLinux 'modules/vm-linux.bicep' = if (deployLinuxVm) {
     adminUsername: vmAdminUsername
     adminPassword: vmAdminPassword
     subnetId: network.outputs.workloadSubnetId
-    dcrId: dcrVmInsights.id
+    dcrId: dcrVmInsights.outputs.id
     otelDcrId: deployVmOtelMetrics ? vmOtelMetrics!.outputs.id : ''
     tags: commonTags
   }
@@ -441,7 +471,7 @@ module vmWindows 'modules/vm-windows.bicep' = if (deployWindowsVm) {
     adminUsername: vmAdminUsername
     adminPassword: vmAdminPassword
     subnetId: network.outputs.workloadSubnetId
-    dcrId: dcrVmInsights.id
+    dcrId: dcrVmInsights.outputs.id
     otelDcrId: deployVmOtelMetrics ? vmOtelMetrics!.outputs.id : ''
     tags: commonTags
   }
@@ -496,6 +526,40 @@ module appService 'modules/appservice.bicep' = {
     diagStorageAccountId: appDiagStorage.outputs.id
     diagEventHubAuthRuleId: eventHub.outputs.sendRuleId
     diagEventHubName: eventHub.outputs.hubName
+    enableSlotFailureScenario: enableSlotFailureScenario
+    slotAppServicePlanSku: slotAppServicePlanSku
+    tags: commonTags
+  }
+}
+
+module customerDependencies 'modules/customer-dependencies.bicep' = if (enableCustomerDependencies && enableSlotFailureScenario) {
+  name: 'customer-dependencies'
+  params: {
+    namePrefix: namePrefix
+    suffix: suffix
+    location: appServiceLocation
+    centralLawId: lawCentral.outputs.id
+    appInsightsName: appInsightsName
+    sqlEntraAdminObjectId: sqlEntraAdminObjectId
+    sqlEntraAdminName: sqlEntraAdminName
+    sqlEntraAdminType: sqlEntraAdminType
+    tags: commonTags
+  }
+  dependsOn: [appInsights]
+}
+
+module customerWebApp 'modules/customer-webapp.bicep' = if (enableSlotFailureScenario) {
+  name: 'customer-webapp'
+  params: {
+    webAppName: customerWebAppName
+    location: appServiceLocation
+    serverFarmResourceId: appService.outputs.planId
+    appInsightsConnectionString: customerAppInsights!.outputs.connectionString
+    appInsightsInstrumentationKey: customerAppInsights!.outputs.instrumentationKey
+    centralLawId: lawCentral.outputs.id
+    customerIdentityId: enableCustomerDependencies ? customerDependencies!.outputs.customerIdentityId : ''
+    customerSubnetId: enableCustomerDependencies ? customerDependencies!.outputs.customerSubnetId : ''
+    customerDependencySettings: enableCustomerDependencies ? customerDependencies!.outputs.customerSettings : { CustomerDependencies__Enabled: 'false' }
     tags: commonTags
   }
 }
@@ -505,9 +569,13 @@ module consolePlatform 'modules/lab-console-platform.bicep' = {
   params: {
     webAppName: appService.outputs.webAppName
     centralLawId: lawCentral.outputs.id
+    fabricCapacityName: enableFabric ? fabricCapacity!.outputs.name : ''
     location: appServiceLocation
     tags: commonTags
     cpuVmNames: deployLinuxVm && deployWindowsVm ? [vmLinux!.outputs.vmName, vmWindows!.outputs.vmName] : []
+    enableSlotFailureScenario: enableSlotFailureScenario
+    customerWebAppName: enableSlotFailureScenario ? customerWebApp!.outputs.webAppName : ''
+    customerWorkerName: enableCustomerDependencies ? customerDependencies!.outputs.workerName : ''
   }
 }
 
@@ -523,6 +591,8 @@ module automitigation 'modules/automitigation-logicapp.bicep' = {
   params: {
     name: 'la-${namePrefix}-automitigation'
     location: location
+    linuxVmId: deployLinuxVm ? vmLinux!.outputs.vmId : ''
+    windowsVmId: deployWindowsVm ? vmWindows!.outputs.vmId : ''
     tags: commonTags
   }
 }
@@ -545,6 +615,7 @@ module alerts 'modules/alerts.bicep' = {
     actionGroupId: actionGroup.outputs.id
     aksId: aks.outputs.id
     webAppId: appService.outputs.webAppId
+    customerWebAppId: enableSlotFailureScenario ? customerWebApp!.outputs.webAppId : ''
     webAppRegion: appServiceLocation
     appInsightsId: appInsights.outputs.id
     linuxVmId: deployLinuxVm ? vmLinux!.outputs.vmId : ''
@@ -642,43 +713,16 @@ module vmss 'modules/vmss.bicep' = {
 // ---------------------------------------------------------------------------------
 // Condition must use the plain params (not vmLinux/vmWindows outputs) — a resource
 // `if` can't depend on another conditional resource's output (BCP177).
-resource alertVmCpuDynamic 'Microsoft.Insights/metricAlerts@2018-03-01' = if (deployLinuxVm || deployWindowsVm) {
-  name: 'alert-vm-cpu-dynamic'
-  location: 'global'
-  tags: commonTags
-  properties: {
-    description: 'Lab VM CPU above its ML-learned baseline (medium sensitivity)'
-    severity: 3
-    enabled: true
-    scopes: filter([
+module alertVmCpuDynamic 'modules/vm-cpu-dynamic-alert.bicep' = if (deployLinuxVm || deployWindowsVm) {
+  name: 'vm-cpu-dynamic-alert'
+  params: {
+    location: location
+    vmIds: filter([
       deployLinuxVm ? vmLinux!.outputs.vmId : ''
       deployWindowsVm ? vmWindows!.outputs.vmId : ''
     ], id => !empty(id))
-    targetResourceType: 'Microsoft.Compute/virtualMachines'
-    targetResourceRegion: location
-    evaluationFrequency: 'PT5M'
-    windowSize: 'PT15M'
-    criteria: {
-      'odata.type': 'Microsoft.Azure.Monitor.MultipleResourceMultipleMetricCriteria'
-      allOf: [
-        {
-          name: 'CpuDynamic'
-          metricNamespace: 'Microsoft.Compute/virtualMachines'
-          metricName: 'Percentage CPU'
-          operator: 'GreaterThan'
-          timeAggregation: 'Average'
-          criterionType: 'DynamicThresholdCriterion'
-          alertSensitivity: 'Medium'
-          failingPeriods: {
-            numberOfEvaluationPeriods: 1
-            minFailingPeriodsToAlert: 1
-          }
-        }
-      ]
-    }
-    actions: [
-      { actionGroupId: actionGroup.outputs.id }
-    ]
+    actionGroupId: actionGroup.outputs.id
+    tags: commonTags
   }
 }
 
@@ -692,6 +736,18 @@ module availabilityTest 'modules/availability-test.bicep' = {
     location: location
     appInsightsId: appInsights.outputs.id
     testUrl: 'https://${appService.outputs.defaultHost}/'
+    actionGroupId: actionGroup.outputs.id
+    tags: commonTags
+  }
+}
+
+module agentTaskAvailabilityTest 'modules/availability-test.bicep' = {
+  name: 'agent-task-availability-test'
+  params: {
+    name: 'avail-${namePrefix}-agent-task'
+    location: location
+    appInsightsId: appInsights.outputs.id
+    testUrl: 'https://${appService.outputs.defaultHost}/api/agent-task-availability'
     actionGroupId: actionGroup.outputs.id
     tags: commonTags
   }
@@ -913,7 +969,7 @@ module costWorkbook 'modules/cost-workbook.bicep' = {
 }
 
 // ---------------------------------------------------------------------------------
-// Azure Monitor Health Model (preview) -- scenario 45
+// Azure Monitor Health Model -- scenario 45
 //
 // Builds a 3-tier model rolling up to a single root: frontend (webapp +
 // App Insights), compute (VMs + VMSS + AKS), platform (KV + Storage), each
@@ -924,9 +980,8 @@ module healthModel 'modules/health-model.bicep' = {
   name: 'health-model'
   params: {
     healthModelName: 'hm-${namePrefix}-workload'
-    // Health Model (preview) is only available in a limited set of regions
-    // (UK South, Canada Central, Central US, Sweden Central, Southeast Asia),
-    // so its region is pinned to swedencentral independent of the lab location.
+    // Health models are not available in every region (az provider show -n Microsoft.CloudHealth
+    // lists them), so the region is pinned to swedencentral independent of the lab location.
     location: 'swedencentral'
     tags: commonTags
     webAppId: appService.outputs.webAppId
@@ -942,6 +997,47 @@ module healthModel 'modules/health-model.bicep' = {
     enableAi: enableAi
     foundryAccountId: enableAi ? foundry!.outputs.accountId : ''
     appInsightsLawId: lawAppInsights.outputs.id
+    // Fold the Fabric F2 capacity into a Real-Time Intelligence tier when enabled.
+    enableFabric: enableFabric
+    fabricCapacityId: enableFabric ? fabricCapacity!.outputs.id : ''
+  }
+}
+
+module healthModelDemo 'stages/80-health-model-demo.bicep' = if (enableHealthModelDemo) {
+  name: 'health-model-demo'
+  params: {
+    location: healthModelDemoCafeLocation
+    healthModelDemoCafePlanSku: healthModelDemoCafePlanSku
+    webAppId: appService.outputs.webAppId
+    appInsightsWorkspaceId: lawAppInsights.outputs.id
+    centralWorkspaceId: lawCentral.outputs.id
+    monitorWorkspaceId: amw.outputs.id
+    aksId: aks.outputs.id
+    vmssId: vmss.outputs.vmssId
+    availabilityTestName: availabilityTest.outputs.testName
+    vmIds: concat(
+      deployLinuxVm ? [vmLinux!.outputs.vmId] : [],
+      deployWindowsVm ? [vmWindows!.outputs.vmId] : []
+    )
+    actionGroupId: actionGroup.outputs.id
+    cafeMonitoringReaderAssignmentName: healthModelDemoCafeMonitoringReaderAssignmentName
+    tags: commonTags
+  }
+}
+
+module customerHealthModel 'modules/customer-health-model.bicep' = if (enableCustomerDependencies && enableSlotFailureScenario) {
+  name: 'customer-health-model'
+  params: {
+    namePrefix: namePrefix
+    location: 'swedencentral'
+    customerWebAppId: customerWebApp!.outputs.webAppId
+    customerAppServicePlanId: appService.outputs.planId
+    customerSqlDatabaseId: customerDependencies!.outputs.sqlDatabaseId
+    customerServiceBusId: customerDependencies!.outputs.serviceBusNamespaceId
+    customerWorkerId: customerDependencies!.outputs.workerId
+    customerWorkerStorageId: customerDependencies!.outputs.workerStorageId
+    customerCentralLawId: lawCentral.outputs.id
+    tags: commonTags
   }
 }
 
@@ -993,6 +1089,22 @@ module aiObservability 'modules/ai-observability.bicep' = if (enableAi) {
 }
 
 // ---------------------------------------------------------------------------------
+// Optional Microsoft Fabric capacity. Fabric workspace and Real-Time Intelligence
+// items are tenant-scoped SaaS objects created afterward by scripts/setup-fabric.ps1.
+// ---------------------------------------------------------------------------------
+module fabricCapacity 'modules/fabric-capacity.bicep' = if (enableFabric) {
+  name: 'fabric-capacity'
+  params: {
+    name: fabricCapacityName
+    location: fabricLocation
+    administrators: [ validatedFabricAdminEmail ]
+    tags: union(commonTags, {
+      costWarning: 'F2-about-USD-0.36-per-hour-while-active'
+    })
+  }
+}
+
+// ---------------------------------------------------------------------------------
 // Outputs (consumed by post-deploy scripts)
 // ---------------------------------------------------------------------------------
 output centralLawId string         = lawCentral.outputs.id
@@ -1003,8 +1115,15 @@ output appInsightsConnString string = appInsights.outputs.connectionString
 output aksName string              = aks.outputs.name
 output webAppName string           = webAppName
 output webAppDefaultHost string    = appService.outputs.defaultHost
+output customerWebAppName string   = enableSlotFailureScenario ? customerWebApp!.outputs.webAppName : ''
+output customerWebAppDefaultHost string = enableSlotFailureScenario ? customerWebApp!.outputs.defaultHost : ''
+// Main already has ARM's maximum 64 outputs. The full opt-in contract is emitted
+// by the named customer-dependencies deployment (and Stage B's object output).
 output grafanaEndpoint string      = grafana.outputs.endpoint
 output workbookId string           = workbook.outputs.id
+output appInsightsInvestigationWorkbookId string = appInsightsObservability.outputs.workbookId
+output appInsightsUsageWorkbookId string = appInsightsObservability.outputs.usageWorkbookId
+output appInsightsQueryPackName string = appInsightsObservability.outputs.queryPackName
 output linuxVmNameOut string       = deployLinuxVm ? linuxVmName : ''
 output windowsVmNameOut string     = deployWindowsVm ? windowsVmName : ''
 output autoMitigationLogicAppName string = automitigation.outputs.name
@@ -1017,6 +1136,7 @@ output vmssAutoscaleName string    = vmss.outputs.autoscaleSettingName
 
 // FEATURE 6 — Availability Test
 output availabilityTestName string = availabilityTest.outputs.testName
+output agentTaskAvailabilityTestName string = agentTaskAvailabilityTest.outputs.testName
 
 // FEATURE 7 — Alert Processing Rules
 output maintenanceRuleName string  = alertProcessingRules.outputs.maintenanceRuleName
@@ -1057,6 +1177,9 @@ output aiFoundryAccountName string     = enableAi ? foundry!.outputs.accountName
 output aiProjectEndpoint string        = enableAi ? foundry!.outputs.projectEndpoint : ''
 output aiChatDeployment string         = enableAi ? foundry!.outputs.chatDeployment : ''
 output aiRouterDeployment string       = enableAi ? foundry!.outputs.routerDeployment : ''
+
+// Fabric setup discovers the ARM capacity by resource type. Keep capacity outputs
+// on the fabric-capacity nested deployment and Stage Fabric: main is at 64 outputs.
 
 // Optional SRE Agent stage (empty unless enableSreAgent = true)
 output sreAgentEnabled bool            = enableSreAgent
