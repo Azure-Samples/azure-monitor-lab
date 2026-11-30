@@ -5,6 +5,8 @@ on:
     paths:
       - 'site/**'
       - 'README.md'
+      - 'docs/COST-GUIDE.md'
+      - 'scripts/README.md'
       - 'docs/DEPLOY-BICEP-STEP-BY-STEP.md'
       - 'docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md'
       - 'docs/DEMO-SCENARIOS.md'
@@ -16,6 +18,8 @@ on:
     paths:
       - 'site/**'
       - 'README.md'
+      - 'docs/COST-GUIDE.md'
+      - 'scripts/README.md'
       - 'docs/DEPLOY-BICEP-STEP-BY-STEP.md'
       - 'docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md'
       - 'docs/DEMO-SCENARIOS.md'
