@@ -1,37 +1,38 @@
 # Gate-to-alert Phase 1 status
 
 Azure audit date: 2026-11-30. Scope: the selected subscription and only
-`rg-g2a-lab` and `rg-g2a-agent`. The selected subscription was enabled; both
-resource groups returned `ResourceGroupNotFound`, and the scoped Resource Graph
-query returned zero resources. No live telemetry, alerts, agent settings, cost,
-or AAU values were measured. No Azure resource has been created, updated,
-deleted, or deployed.
+`rg-g2a-lab` and `rg-g2a-agent`. The selected subscription is enabled.
+`rg-g2a-lab` was created in `southcentralus` after explicit approval;
+`rg-g2a-agent` remains absent. The scoped Resource Graph query returned zero
+workload resources. No live telemetry, alerts, agent settings, cost, or AAU
+values were measured. No workload resource has been deployed.
 
 The repository now has Phase 1 workload code, an isolated Bicep template, a
 guarded registry-seed script, and an OIDC deployment workflow on
 `hendriktilleman-gate-to-alert-verify`. These are repository artifacts only;
-Azure deployment and §B10.1 acceptance remain pending separate approval.
+Azure workload deployment is approved subject to PR merge and OIDC setup;
+§B10.1 acceptance remains pending deployment.
 
 | Area | Item | Expected | Found | Status | Evidence (command or query + key result) | Next action |
 |---|---|---|---|---|---|---|
-| A · Workload and telemetry | `rg-g2a-lab` | Workload resource group | Not found in selected subscription | Missing | `az group show --name rg-g2a-lab ...` → `ResourceGroupNotFound`; scoped `az graph query` → 0 records | Confirm the intended subscription/resource scope before any future deployment |
-| A · Workload and telemetry | `rg-g2a-agent` | Agent resource group | Not found in selected subscription | Missing | `az group show --name rg-g2a-agent ...` → `ResourceGroupNotFound`; scoped `az graph query` → 0 records | Confirm the intended subscription/resource scope |
-| A · Workload and telemetry | `log-g2a` | PerGB2018, 30-day retention, 10 GB/day cap, 80% warning | Bicep defines PerGB2018, 30-day retention, and 10 GB/day cap; no deployed workspace or warning alert | Partial | `workloads/gate-to-alert/infra/main.bicep`; scoped Resource Graph query → 0 records | Deploy only after approval; verify cap and retention; add/verify the 80% warning in the operations phase |
+| A · Workload and telemetry | `rg-g2a-lab` | Workload resource group | Exists in `southcentralus`; no workload resources deployed | Done | Approved `az group create --name rg-g2a-lab --location southcentralus --subscription 1503a631-0ad7-4e1b-a0f3-dc247476e04a` → `provisioningState: Succeeded`; scoped `az graph query` → 0 resources | After PR merge and OIDC setup, deploy only through the gated workflow |
+| A · Workload and telemetry | `rg-g2a-agent` | Agent resource group | Not found in selected subscription | Missing | `az group show --name rg-g2a-agent ...` → `ResourceGroupNotFound`; scoped `az graph query` → 0 records | Verify supported agent region and obtain separate approval before Phase 3 |
+| A · Workload and telemetry | `log-g2a` | PerGB2018, 30-day retention, 10 GB/day cap, 80% warning | Bicep defines PerGB2018, 30-day retention, and 10 GB/day cap; no deployed workspace or warning alert | Partial | `workloads/gate-to-alert/infra/main.bicep`; scoped Resource Graph query → 0 records | After PR merge and OIDC setup, deploy through the gated workflow; verify cap and retention; add/verify the 80% warning in the operations phase |
 | A · Workload and telemetry | `appi-g2a` | Workspace-based Application Insights | Bicep links the component to `log-g2a`; no deployed component | Partial | `main.bicep` `Microsoft.Insights/components`; Resource Graph → 0 records | Deploy and read back workspace association |
 | A · Workload and telemetry | Event Hubs | Standard, 1 TU; `gate-readings`, 4 partitions, 1-day retention; `alert-engine` consumer group | Namespace, hub, and consumer group defined in Bicep; not deployed | Partial | `main.bicep` `Microsoft.EventHub`; Resource Graph → 0 records | Deploy and read back SKU, capacity, partitions, retention, and consumer group |
 | A · Workload and telemetry | Storage checkpoints | Storage account and `checkpoints` container | Standard LRS account and private container defined in Bicep; not deployed | Partial | `main.bicep` `Microsoft.Storage`; Resource Graph → 0 records | Deploy and verify container and scoped blob role |
 | A · Workload and telemetry | ACR | Basic registry | Basic registry defined in Bicep; not deployed | Partial | `main.bicep` `Microsoft.ContainerRegistry/registries`; Resource Graph → 0 records | Deploy and verify `AcrPull` / `AcrPush` assignments |
-| A · Workload and telemetry | `cae-g2a` | Consumption environment logging to `log-g2a` | Custom-VNet environment and Log Analytics settings defined in Bicep; not deployed | Partial | `main.bicep` `Microsoft.App/managedEnvironments`; Bicep compile succeeds | Deploy after approval; read back the generated managed-resource-group name |
+| A · Workload and telemetry | `cae-g2a` | Consumption environment logging to `log-g2a` | Custom-VNet environment and Log Analytics settings defined in Bicep; not deployed | Partial | `main.bicep` `Microsoft.App/managedEnvironments`; Bicep compile succeeds | After PR merge and OIDC setup, deploy through the gated workflow; read back the generated managed-resource-group name |
 | A · Workload and telemetry | `alert-engine` | Single revision; fixed min=max=2; no ingress; running expected image and settings | .NET worker and Bicep app definition exist; fast-path flag is false; no image/revision is deployed | Partial | `src/G2a.AlertEngine/Program.cs`, `main.bicep`; .NET build succeeds; Resource Graph → 0 records | Deploy and verify revision, replicas, image, app version, SHA, and feature flag |
 | A · Workload and telemetry | `notifier` | Internal ingress; min 1/max 2 | .NET API and internal-ingress Bicep definition exist; not deployed | Partial | `src/G2a.Notifier/Program.cs`, `main.bicep`; .NET build succeeds | Deploy and verify ingress and database column grants |
 | A · Workload and telemetry | `fleet-portal` | External ingress; one replica | .NET API/static page and external-ingress Bicep definition exist; not deployed | Partial | `src/G2a.FleetPortal/`, `main.bicep`; .NET build succeeds | Deploy and verify URL and health endpoint |
 | A · Workload and telemetry | `gate-sim` | One replica; no ingress; 03:00–03:20 UTC nightly burst | Event Hubs producer and Bicep app definition exist; startup waits for seeded registry; nightly burst defaults to 3× traffic; not deployed | Partial | `src/G2a.GateSim/Program.cs`, `main.bicep`; .NET build succeeds | Seed database, then verify baseline traffic and burst resolution |
-| A · Workload and telemetry | PostgreSQL and `fleetregistry` | Burstable B2s; Entra-only; 24 depots, 120 gates, 6,000 vehicles | Private B2s Entra-only server, conditional bootstrap administrator, manual seed job, schema, and idempotent data seed defined; not deployed/seeded | Partial | `main.bicep`, `src/G2a.RegistrySeed/Program.cs`, `scripts/seed-registry.ps1`; .NET and Bicep compile | Deploy after approval; run guarded seed job; verify exact row counts and auth mode |
+| A · Workload and telemetry | PostgreSQL and `fleetregistry` | Burstable B2s; Entra-only; 24 depots, 120 gates, 6,000 vehicles | Private B2s Entra-only server, conditional bootstrap administrator, manual seed job, schema, and idempotent data seed defined; not deployed/seeded | Partial | `main.bicep`, `src/G2a.RegistrySeed/Program.cs`, `scripts/seed-registry.ps1`; .NET and Bicep compile | After PR merge and OIDC setup, deploy through the gated workflow; run guarded seed job; verify exact row counts and auth mode |
 | A · Workload and telemetry | Four app identities and roles | The four §B3 user-assigned identities; only the listed least-privilege app roles; AcrPull | Four identities and Bicep role assignments defined. Approved `id-g2a-bootstrap` has no Azure RBAC role; the seed job uses it for Entra DB admin and the GateSim identity for ACR pull. None deployed | Partial | `main.bicep`; Bicep compile succeeds; Resource Graph → 0 records | After deployment, list role assignments and compare every scope/role with §B3 |
 | A · Workload and telemetry | SLI telemetry, last 30 minutes | Run §B5 SLI query; report row count and current p95 | Not measurable; no deployed `appi-g2a` or `log-g2a` | Missing | No workspace to query | Run after approved deployment and 30 minutes of traffic |
 | A · Workload and telemetry | Segmentation attributes | `gate.firmware`, `reading.has_temperature`, and `engine.path` present in §B5 segmentation query | Source adds these span attributes; no `AppRequests` data is deployed | Partial | `src/G2a.AlertEngine/Program.cs`; .NET build succeeds; no workspace to query | Verify all three in the deployed segmentation query |
 | A · Workload and telemetry | Npgsql connection-pool metric | Identify actual emitted metric and state attribute | Instrument names verified from Npgsql docs/source; Azure `AppMetrics` export not measurable | Partial | `docs/VERIFIED.md`; no engine or `AppMetrics` data | Verify live metric name and attributes before configuring anomaly rule |
-| A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | Dedicated manual workflow builds, compiles Bicep, and gates OIDC deployment; no run exists yet | Partial | `.github/workflows/deploy-g2a.yml`; YAML parsed; latest gate-to-alert workflow run unavailable | Configure OIDC/environment variables and run build-only; deploy only after approval |
+| A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | Dedicated manual workflow builds, compiles Bicep, and gates OIDC deployment; no run exists yet | Partial | `.github/workflows/deploy-g2a.yml`; YAML parsed; latest gate-to-alert workflow run unavailable | Configure OIDC/environment variables; run build-only, then deploy after PR merge |
 | A · Workload and telemetry | Latest repository workflow runs (context only) | Build and deployment run for this workload | Latest general lab deployment succeeded 2026-11-30 08:37 UTC; not a gate-to-alert deployment. Latest listed secret scan succeeded 13:10 UTC | Partial | `gh run list --limit 5` → general lab deploy `success`; no gate-to-alert run | Do not treat the existing lab run as evidence of this workload |
 | B · Fault and scripts | Fast path and intentional 1.15.0 connection leak | Match §B6 code exactly; guarded by `Features__ReadingFastPath` | Phase 1 has only the standard path; Bicep sets the flag false. The intentional leak is not implemented | Missing | `src/G2a.AlertEngine/Program.cs`, `main.bicep`; Phase 1 build passes | Implement and test the fault only in Phase 2 |
 | B · Fault and scripts | Release tags | `alert-engine-v1.14.2` and `alert-engine-v1.15.0` | Neither local nor remote tag found | Missing | `git tag --list 'alert-engine-v*'` and `git ls-remote --tags origin 'refs/tags/alert-engine-v*'` → no matches | Establish tags as part of Phase 2 history |
@@ -98,18 +99,21 @@ not changed.
 
 ## Read-only evidence summary
 
-- `az account show --subscription <selected subscription>` → `state: Enabled`.
-- `az group show --name rg-g2a-lab ...` and `--name rg-g2a-agent ...` →
-  `ResourceGroupNotFound`.
+- `az account show --subscription 1503a631-0ad7-4e1b-a0f3-dc247476e04a` →
+  `state: Enabled`.
+- Approved `az group create --name rg-g2a-lab --location southcentralus ...` →
+  `provisioningState: Succeeded`; subsequent `az group show` confirms the group.
+- `az group show --name rg-g2a-agent ...` → `ResourceGroupNotFound`.
 - `az graph query --subscriptions <selected subscription> -q "Resources | where
   resourceGroup =~ 'rg-g2a-lab' or resourceGroup =~ 'rg-g2a-agent' | project
-  resourceGroup, name, type, location"` → `Total_records: 0`.
-- The current working tree contains the Phase 1 Bicep, .NET projects, seed
-  script, Dockerfile, and dedicated deployment workflow; the master design
-  commit remains design-only.
+  resourceGroup, name, type, location"` → `total_records: 0`.
+- Phase 1 Bicep, .NET projects, seed script, Dockerfile, and dedicated
+  deployment workflow are submitted for review; `master` remains design-only.
 - `git tag` / `git ls-remote` → no `alert-engine-v*` tags; exact-title PR search →
   no matching merged PR.
 - `gh run list --limit 5` → recent general lab deployment succeeded; no
   gate-to-alert-specific run.
 
-No Azure resources were created, updated, deleted, or deployed during this audit.
+Only the approved `rg-g2a-lab` resource group was created. No workload
+resources were created, updated, deleted, or deployed; the deployment workflow
+has not run.

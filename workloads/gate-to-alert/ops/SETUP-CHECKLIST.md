@@ -6,18 +6,20 @@ specific subscription, resource groups, region, and deployment.
 
 ## Before Phase 1 deployment
 
-- [ ] Confirm the selected subscription and obtain approval for Azure writes:
+- [x] Confirm the selected subscription and obtain approval for creating
+  `rg-g2a-lab`:
 
   ```powershell
   az account show --subscription <approved-subscription-id>
   ```
 
-- [ ] After approval, create only the two named resource groups. Use the
-  workload region for `rg-g2a-lab`; create `rg-g2a-agent` in a region verified
-  for the SRE Agent before Phase 3.
+- [x] Create only `rg-g2a-lab` in the workload region, after approval. It has
+  been created in `southcentralus`.
+
+- [ ] Before Phase 3, verify a supported SRE Agent region and obtain separate
+  approval before creating `rg-g2a-agent`.
 
   ```powershell
-  az group create --name rg-g2a-lab --location southcentralus --subscription <approved-subscription-id>
   az group create --name rg-g2a-agent --location <verified-agent-region> --subscription <approved-subscription-id>
   ```
 
