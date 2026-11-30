@@ -17,7 +17,7 @@ namespace AmlabHello.Tests;
 
 public sealed class PortalApiTests
 {
-    private sealed class Factory(bool enabled = true, bool ledgerConfigured = true) : WebApplicationFactory<Program>
+    private sealed class Factory(bool enabled = true, bool ledgerConfigured = true) : WebApplicationFactory<BusinessPulse>
     {
         public LedgerStubHandler Ledger { get; } = new();
         public PortalRecordingChannel Channel { get; } = new();

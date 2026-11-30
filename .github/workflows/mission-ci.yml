@@ -36,6 +36,8 @@ jobs:
             python:3.11-slim python -B -m unittest discover -s /workloads/tests -v
       - name: Test synthetic customer workload
         run: node --test workloads/k8s/tests/mission-customers.test.cjs
+      - name: Test deployment inspection safeguards
+        run: python3 -m unittest discover -s scripts/tests -p test_mission_deployment_workflow.py -v
       - name: Run mission Node tests when present
         working-directory: workloads/webapp
         run: |

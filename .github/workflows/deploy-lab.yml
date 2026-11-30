@@ -12,13 +12,18 @@ on:
         required: true
         default: true
         type: boolean
+      inspect_only:
+        description: Inspect existing lab resources and operator identities without changes
+        required: true
+        default: false
+        type: boolean
       location:
         description: Optional lab region override (for example swedencentral)
         required: false
         default: ''
         type: string
       vm_family:
-        description: VM sizing for demo VMs, AKS nodes and scale set
+        description: VM sizing (bsv2 uses non-B-series AKS system nodes)
         required: true
         default: original
         type: choice
@@ -35,7 +40,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/master' && ((inputs.check_only && inputs.confirm == 'CHECK') || (!inputs.check_only && inputs.confirm == 'DEPLOY'))
+    if: github.ref == 'refs/heads/master' && ((inputs.check_only && inputs.confirm == 'CHECK') || (!inputs.check_only && !inputs.inspect_only && inputs.confirm == 'DEPLOY'))
     environment: azure-lab
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -109,8 +114,9 @@ jobs:
           if not 16 <= len(password) <= 72 or sum(bool(re.search(p, password)) for p in (r"[A-Z]", r"[a-z]", r"[0-9]", r"[^A-Za-z0-9]")) < 3:
               raise SystemExit("VM password must be 16-72 characters and contain at least three character classes.")
           # Mask individual values as well as the multi-line repository secret.
-          for field in ("vmAdminPassword", "alertEmail"):
-              value = config[field].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          for value in (config["vmAdminPassword"], config["alertEmail"],
+                        config["grafanaAdminObjectId"], *config["consoleOperatorObjectIds"]):
+              value = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
               print(f"::add-mask::{value}")
           path = Path("lab.config.json")
           descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -129,7 +135,9 @@ jobs:
           az login --service-principal --username "$AZURE_CLIENT_ID" \
             --password "$AZURE_CLIENT_SECRET" --tenant "$AZURE_TENANT_ID"
           az account set --subscription "$AZURE_SUBSCRIPTION_ID"
-          az bicep install --version v0.37.4
+      - name: Install pinned Bicep
+        if: ${{ !inputs.inspect_only }}
+        run: az bicep install --version v0.49.2
       - name: Build frontend
         if: ${{ !inputs.check_only }}
         working-directory: workloads/webapp
@@ -141,26 +149,87 @@ jobs:
           az aks install-cli --install-location "$RUNNER_TEMP/bin/kubectl" \
             --kubelogin-install-location "$RUNNER_TEMP/bin/kubelogin"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Inspect lab inventory and verify configured user identities
+        if: inputs.check_only && inputs.inspect_only
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, urllib.error, urllib.request
+          from collections import Counter
+          from pathlib import Path
+          config = json.loads(Path("lab.config.json").read_text())
+          def az(*args):
+              return subprocess.run(["az", *args], check=True, text=True, capture_output=True).stdout
+          try:
+              resources = json.loads(az("resource", "list", "--subscription", config["subscriptionId"],
+                                        "--resource-group", config["resourceGroup"],
+                                        "--query", "[].{type:type}", "--output", "json"))
+              print("Resource counts by type (inventory is not a health check):")
+              for kind, count in sorted(Counter(item["type"] for item in resources).items()):
+                  print(f"  {kind}: {count}")
+              environments = json.loads(az("resource", "list", "--subscription", config["subscriptionId"],
+                                           "--resource-group", config["resourceGroup"],
+                                           "--resource-type", "Microsoft.App/managedEnvironments",
+                                           "--query", "[].id", "--output", "json"))
+              for resource_id in environments:
+                  state = az("resource", "show", "--ids", resource_id,
+                             "--query", "properties.provisioningState", "--output", "tsv").strip()
+                  print(f"Container Apps environment provisioning state: {state or 'not reported'}")
+          except subprocess.CalledProcessError:
+              raise SystemExit("Resource inventory failed. Check Azure resource-group read access.")
+          try:
+              token = json.loads(az("account", "get-access-token", "--resource-type", "ms-graph", "--output", "json"))["accessToken"]
+              def exists(kind, object_id):
+                  request = urllib.request.Request(
+                      f"https://graph.microsoft.com/v1.0/{kind}/{object_id}?$select=id",
+                      headers={"Authorization": f"Bearer {token}"})
+                  try:
+                      with urllib.request.urlopen(request, timeout=30):
+                          return True
+                  except urllib.error.HTTPError as error:
+                      if error.code == 404:
+                          return False
+                      raise SystemExit(f"Microsoft Graph lookup failed with HTTP {error.code}; check application permissions and admin consent.")
+              grafana = config["grafanaAdminObjectId"]
+              if not (exists("users", grafana) or exists("groups", grafana)):
+                  raise SystemExit("Grafana administrator is not a user or group in this tenant.")
+              print("Grafana administrator: verified as a user or group")
+              for index, user_id in enumerate(dict.fromkeys(config["consoleOperatorObjectIds"]), 1):
+                  if not exists("users", user_id):
+                      raise SystemExit(f"Console operator {index} is not a user in this tenant.")
+                  print(f"Console operator {index}: verified as a user")
+          except (subprocess.CalledProcessError, urllib.error.URLError, TimeoutError):
+              raise SystemExit("Microsoft Graph identity verification could not complete; check authentication, network access and Graph application permissions.")
+          PY
       - name: Check regional availability and quota without deployment
-        if: inputs.check_only
+        if: inputs.check_only && !inputs.inspect_only
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $config = Get-Content lab.config.json -Raw | ConvertFrom-Json
+          ./scripts/sync-config.ps1
+          . ./scripts/lab-config.ps1
+          $config = Read-LabConfig -Path ./lab.config.json
+          $parameters = (Get-Content infra/main.parameters.json -Raw | ConvertFrom-Json).parameters
           $nodeCount = if ($null -eq $config.aksNodeCount) { 2 } else { [int]$config.aksNodeCount }
           $linux = if ($null -eq $config.deployLinuxVm) { $true } else { [bool]$config.deployLinuxVm }
           $windows = if ($null -eq $config.deployWindowsVm) { $true } else { [bool]$config.deployWindowsVm }
           $agent = [bool]$config.stageToggles.enableStageObservabilityAgent
           $agentLocation = if ($config.observabilityAgentLocation) { $config.observabilityAgentLocation } else { 'westeurope' }
+          $appLocation = if ($config.appServiceLocation) { $config.appServiceLocation } else { 'westeurope' }
           $sizes = if ($env:LAB_VM_FAMILY -eq 'bsv2') {
-            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_B2s_v2'; VmssSize = 'Standard_B2s_v2' }
+            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_B2s_v2' }
           } else {
-            @{ VmSize = 'Standard_B2s'; AksNodeVmSize = 'Standard_B2s'; VmssSize = 'Standard_B1s' }
+            @{ VmSize = 'Standard_EC2as_v5'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_EC2as_v5' }
           }
           ./scripts/preflight-check.ps1 -Location $config.location -AksNodeCount $nodeCount `
             @sizes `
+            -AppServiceLocation $appLocation `
             -DeployLinuxVm $linux -DeployWindowsVm $windows -ResourceGroup $config.resourceGroup `
-            -DeployObservabilityAgent $agent -ObservabilityAgentLocation $agentLocation
+            -DeployObservabilityAgent $agent -ObservabilityAgentLocation $agentLocation `
+            -DeployCustomerDependencies ($parameters.enableCustomerDependencies.value -eq $true) `
+            -DeployHealthModelDemo ($parameters.enableHealthModelDemo.value -eq $true) `
+            -HealthModelDemoCafeLocation $(if ($parameters.healthModelDemoCafeLocation.value) { $parameters.healthModelDemoCafeLocation.value } else { 'francecentral' }) `
+            -HealthModelDemoCafePlanSku $(if ($parameters.healthModelDemoCafePlanSku.value) { $parameters.healthModelDemoCafePlanSku.value } else { 'S1' })
           "Read-only preflight passed in $($config.location). No resource deployment was performed." >> $env:GITHUB_STEP_SUMMARY
       - name: Deploy and complete the existing lab
         if: ${{ !inputs.check_only }}
@@ -170,11 +239,12 @@ jobs:
           $config = Get-Content lab.config.json -Raw | ConvertFrom-Json
           $operators = @($config.consoleOperatorObjectIds | ForEach-Object { [guid]$_ })
           $sizes = if ($env:LAB_VM_FAMILY -eq 'bsv2') {
-            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_B2s_v2'; VmssSize = 'Standard_B2s_v2' }
+            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_B2s_v2' }
           } else {
-            @{ VmSize = 'Standard_B2s'; AksNodeVmSize = 'Standard_B2s'; VmssSize = 'Standard_B1s' }
+            @{ VmSize = 'Standard_EC2as_v5'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_EC2as_v5' }
           }
-          ./scripts/deploy.ps1 -ConsoleOperatorObjectIds $operators @sizes
+          ./scripts/deploy.ps1 -ConsoleOperatorObjectIds $operators @sizes `
+            -DeploymentNameOutputPath "$env:RUNNER_TEMP/amlab-main-deployment-name"
       - name: Deploy orders SLO alert
         if: ${{ !inputs.check_only }}
         shell: pwsh
@@ -183,10 +253,14 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $config = Get-Content lab.config.json -Raw | ConvertFrom-Json
           $scope = "/subscriptions/$($config.subscriptionId)/resourceGroups/$($config.resourceGroup)/providers/Microsoft.Insights"
+          $deploymentName = Get-Content -LiteralPath "$env:RUNNER_TEMP/amlab-main-deployment-name" -Raw
+          $appInsightsName = az deployment group show --resource-group $config.resourceGroup `
+            --name $deploymentName --query properties.outputs.appInsightsName.value --output tsv
+          if (-not $appInsightsName) { throw 'The completed lab deployment did not report an Application Insights name.' }
           az deployment group create --resource-group $config.resourceGroup `
             --name "mission-alerts-$env:GITHUB_RUN_ID" `
             --template-file infra/modules/mission-alerts.bicep `
-            --parameters "appInsightsId=$scope/components/appi-$($config.namePrefix)" "actionGroupId=$scope/actionGroups/ag-$($config.namePrefix)-email"
+            --parameters "appInsightsId=$scope/components/$appInsightsName" "actionGroupId=$scope/actionGroups/ag-$($config.namePrefix)-email"
           $alert = az monitor metrics alert show --resource-group $config.resourceGroup `
             --name alert-orders-slo-burn --output json | ConvertFrom-Json
           if ($alert.severity -ne 1 -or -not $alert.enabled -or -not $alert.autoMitigate) {
