@@ -605,11 +605,12 @@ It cannot establish whether telemetry, the application or the scenario works.
 
 Select **VM sizing > bsv2** to use `Standard_B2s_v2` (2 vCPU, 8 GiB)
 for both demo VMs and the autoscaling scale set. AKS system nodes instead use
-the upstream default `Standard_EC4as_v5`: the updated lab preflight rejects
-B-series system nodes and requires at least four vCPUs. This mixed profile is
-not yet verified in Azure. The read-only preflight checks its actual family and
-regional quota; account for the different cost and demand. The original profile
-uses the upstream EC-series defaults.
+`Standard_D4as_v5`: the updated lab preflight rejects B-series system nodes and
+requires at least four vCPUs. Azure's read-only SKU check listed this size in
+Sweden Central, but this mixed profile has not yet passed a complete preflight
+or deployment. Recheck regional availability and quota; account for the
+different cost and demand. The original profile uses the upstream EC-series
+defaults.
 For direct PowerShell deployments, pass `-VmSize`, `-AksNodeVmSize` and
 `-VmssSize` to `scripts/deploy.ps1`; those exact values are passed to both
 preflight and ARM. This selection does not change the Terraform/staged defaults.

@@ -217,7 +217,7 @@ jobs:
           $agentLocation = if ($config.observabilityAgentLocation) { $config.observabilityAgentLocation } else { 'westeurope' }
           $appLocation = if ($config.appServiceLocation) { $config.appServiceLocation } else { 'westeurope' }
           $sizes = if ($env:LAB_VM_FAMILY -eq 'bsv2') {
-            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_B2s_v2' }
+            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_D4as_v5'; VmssSize = 'Standard_B2s_v2' }
           } else {
             @{ VmSize = 'Standard_EC2as_v5'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_EC2as_v5' }
           }
@@ -239,7 +239,7 @@ jobs:
           $config = Get-Content lab.config.json -Raw | ConvertFrom-Json
           $operators = @($config.consoleOperatorObjectIds | ForEach-Object { [guid]$_ })
           $sizes = if ($env:LAB_VM_FAMILY -eq 'bsv2') {
-            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_B2s_v2' }
+            @{ VmSize = 'Standard_B2s_v2'; AksNodeVmSize = 'Standard_D4as_v5'; VmssSize = 'Standard_B2s_v2' }
           } else {
             @{ VmSize = 'Standard_EC2as_v5'; AksNodeVmSize = 'Standard_EC4as_v5'; VmssSize = 'Standard_EC2as_v5' }
           }
