@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createCatalog, createDeploymentCommands } from '../scripts/build.mjs';
+import { createCatalog, createDeploymentCommands, createLifecycleContent } from '../scripts/build.mjs';
 import { guides } from '../guides.js';
 import { scenarioIdFromSearch } from '../scenario-navigation.js';
 
@@ -52,19 +52,22 @@ test('build emits matching catalog for Pages', async () => {
   assert.deepEqual(built, catalog);
 });
 
-const [readme, bicep, terraform, html] = await Promise.all([
+const [readme, bicep, terraform, html, costGuide, scriptsReadme] = await Promise.all([
   readFile(new URL('../../README.md', import.meta.url), 'utf8'),
   readFile(new URL('../../docs/DEPLOY-BICEP-STEP-BY-STEP.md', import.meta.url), 'utf8'),
   readFile(new URL('../../docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md', import.meta.url), 'utf8'),
-  readFile(new URL('../../_site/index.html', import.meta.url), 'utf8')
+  readFile(new URL('../../_site/index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../../docs/COST-GUIDE.md', import.meta.url), 'utf8'),
+  readFile(new URL('../../scripts/README.md', import.meta.url), 'utf8')
 ]);
 const commands = createDeploymentCommands(readme, bicep, terraform);
+const lifecycle = createLifecycleContent(readme, costGuide, scriptsReadme);
+const decode = (value) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => ({
+  amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'"
+})[entity]);
 
 test('deployment UI includes every documented starter command with its own copy target', () => {
   assert.equal((html.match(/data-deployment-option=/g) ?? []).length, 3);
-  const decode = (value) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => ({
-    amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'"
-  })[entity]);
   for (const [route, blocks] of Object.entries(commands)) {
     for (const [index, { command }] of blocks.entries()) {
       const id = `deploy-${route}-${index}`;
@@ -129,4 +132,42 @@ test('deployment documentation drift fails the build instead of publishing incom
     /Deployment guide section missing/);
   assert.throws(() => createDeploymentCommands(readme, bicep, terraform.replace(/(### Step 4 - Init\r?\n\r?\n)```powershell/, '$1```text')),
     /Deployment commands changed/);
+});
+
+test('cost guidance uses dated source estimates and sits between deployment and architecture', () => {
+  assert.ok(html.indexOf('id="deploy"') < html.indexOf('id="costs"'));
+  assert.ok(html.indexOf('id="costs"') < html.indexOf('id="architecture"'));
+  assert.equal(decode(html.match(/<p class="cost-estimate">([^]*?)<\/p>/)[1]), lifecycle.estimate);
+  assert.ok(costGuide.includes(lifecycle.priceCheckDate));
+  assert.ok(html.includes(`<span>${lifecycle.priceCheckDate}</span>`));
+  assert.match(html, /Historical planning reference/);
+  assert.match(html, /not a current quote/);
+  assert.match(html, /daily caps are not total-spend caps/);
+  assert.doesNotMatch(html, /data-cost-estimate|data-price-check-date/);
+});
+
+test('cleanup copy targets preserve interactive commands and explicit target guardrails', () => {
+  for (const [index, { command }] of lifecycle.commands.entries()) {
+    const id = `cleanup-${index}`;
+    const code = html.match(new RegExp(`<code id="${id}">([\\s\\S]*?)</code>`));
+    assert.ok(code, `Missing cleanup command ${id}`);
+    assert.equal(decode(code[1]), command);
+    assert.match(html, new RegExp(`data-copy-command="${id}"`));
+  }
+  assert.match(lifecycle.commands[0].command, /Local target configuration does not match/);
+  assert.match(lifecycle.commands[0].command, /\.\/scripts\/teardown\.ps1 -ResourceGroup \$rg$/);
+  assert.doesNotMatch(lifecycle.commands[0].command, /-Yes|-PurgeSoftDeletedResources|-DeleteNetworkWatcherRG|--delete-networkwatcherrg/);
+  assert.match(lifecycle.commands[1].command, /az group exists --subscription \$subscriptionId --name \$rg/);
+  assert.match(html, /id="costs"[^>]*data-command-section/);
+  assert.match(html, /id="lifecycle-status"[^>]*role="status"[^>]*data-command-status/);
+  assert.doesNotMatch(html, /data-cleanup-commands/);
+});
+
+test('cost and cleanup source drift fails instead of publishing stale or incomplete guidance', () => {
+  assert.throws(() => createLifecycleContent(readme.replace('**Ballpark:**', '**Estimate:**'), costGuide, scriptsReadme),
+    /Cost planning reference changed/);
+  assert.throws(() => createLifecycleContent(readme, costGuide.replace('**Price check date:**', '**Updated:**'), scriptsReadme),
+    /Cost planning reference changed/);
+  assert.throws(() => createLifecycleContent(readme, costGuide, scriptsReadme.replace('### Interactive teardown and verification', '### Cleanup examples')),
+    /Deployment guide section missing/);
 });
