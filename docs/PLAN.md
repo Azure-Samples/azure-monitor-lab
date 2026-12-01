@@ -1,11 +1,12 @@
-# Gate-to-alert Phase 2 plan
+# Gate-to-alert remaining work plan
 
 This plan tracks the implementation order for the Wednesday minimum in §B12.
-The user has approved proceeding through the remaining work. The initial Phase
-1 deployment succeeded, but its acceptance check failed: all four app images
-exit because the shared Dockerfile did not preserve `APP_DLL` as a runtime
-environment variable. Fix and redeploy Phase 1, then measure B10.1 before
-starting Phase 2.
+The user has approved proceeding through the remaining work. The Dockerfile
+remediation was merged in PR #15 and deployment run `46695237501` succeeded.
+Three apps are healthy; `alert-engine` still fails checkpoint validation with a
+Blob 403. The live Storage account has public network access disabled, but lacks
+a private endpoint and private DNS zone; restore the private path through the
+G2A workflow, then measure B10.1 before starting Phase 2.
 
 ## Repository and deployment boundaries
 
@@ -44,34 +45,38 @@ starting Phase 2.
   existing `AcrPull` assignment; database token selection remains on
   `id-g2a-bootstrap`.
 
-## Priority 1 — §B12 Phase 1: workload and telemetry
+## Priority 1 — §B12 Phase 1: restore checkpoint access and accept baseline
 
-**Files:** Fix `workloads/gate-to-alert/docker/Dockerfile` so `APP_DLL` is
-available in the runtime image, add container builds to the validation job in
-`.github/workflows/deploy-g2a.yml`, and update Phase 1 evidence. Infrastructure,
-.NET projects, seed job and OIDC deployment workflow are already deployed. Do
-not edit the existing lab's IaC or deployment workflow.
+**Files:** Add the Blob private-endpoint subnet, private endpoint, and
+`privatelink.blob.core.windows.net` zone/link to
+`workloads/gate-to-alert/infra/main.bicep`; keep Storage public network access
+disabled. Document the network path and acceptance check in
+`workloads/gate-to-alert/DESIGN.md`; update `docs/STATUS.md` and
+`docs/VERIFIED.md`. The Dockerfile `APP_DLL` fix, hosted validation, and
+deployment are already complete in PR #15; do not edit the existing lab's IaC
+or deployment workflow.
 
-**Azure resources:** Redeploy the app images and revisions only in
-`rg-g2a-lab`. Existing readbacks confirm the workspace, Application Insights,
-Event Hubs, checkpoint storage, Basic ACR, Container Apps environment, apps,
-PostgreSQL, private network, and runtime identity scopes. Preserve the approved
-Central US PostgreSQL exception and the existing Container Apps-managed
-`ME_*` group; do not modify unrelated resources.
+**Azure resources:** Add the private-endpoint subnet, Storage Blob private
+endpoint, and private DNS zone/link in `rg-g2a-lab` through the protected G2A
+GitHub Actions workflow. Preserve public network access as disabled, the
+approved Central US PostgreSQL exception, and the existing Container
+Apps-managed `ME_*` group; do not modify unrelated resources.
 
-**Risk to the existing lab:** Low: rebuild the same five images and redeploy
-through the isolated G2A workflow. The new validation job builds images without
-pushing; actual deployment remains limited to the approved resource group and
-workflow gate.
+**Risk to the existing lab:** Low and isolated to the G2A VNet/Storage account.
+The private endpoint adds cost and depends on DNS propagation. It does not
+widen public access or change the shared lab.
 
-**Rollback:** Restore the last known app image/configuration, stop gate-sim
-traffic, and leave the created Azure resources intact. Do not delete resources
-or change the existing lab. Any pause/stop operation must be documented and
-explicitly approved before execution.
+**Rollback:** Keep public network access disabled. If app behavior regresses,
+redeploy the last known image through the G2A workflow; if endpoint/DNS
+configuration fails, correct it through the same workflow. Retain all created
+Azure resources and do not modify the existing lab.
 
-**Acceptance:** §B10.1: after 30 minutes at baseline, measured p95 is under
-30 seconds and no `slo-*` or `anomaly-*` alert has fired. Record query, time
-range, row count, p95, and alert check in `docs/STATUS.md`.
+**Acceptance:** First confirm private DNS resolves the Storage Blob hostname
+from Container Apps and `alert-engine` stays running and checkpoints readings.
+Then meet §B10.1: after 30 minutes at baseline, measured p95 is under 30 seconds
+and no `slo-*` or `anomaly-*` alert has fired. Record the query, time range,
+row count, p95, and alert check in `docs/STATUS.md`. Do not start Phase 2 until
+this passes.
 
 ## Priority 2 — §B12 Phase 2: fault and scripts
 

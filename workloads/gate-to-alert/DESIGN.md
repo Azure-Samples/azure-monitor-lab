@@ -51,12 +51,12 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
 |---|---|---|
 | Resource group (workload) | `rg-g2a-lab` | — |
 | Resource group (agent) | `rg-g2a-agent` | — |
-| Workload virtual network | `vnet-g2a` | `southcentralus` · `10.42.0.0/16` · Container Apps subnet `10.42.0.0/23` |
+| Workload virtual network | `vnet-g2a` | `southcentralus` · `10.42.0.0/16` · Container Apps subnet `10.42.0.0/23` · private-endpoint subnet `10.42.2.32/27` |
 | PostgreSQL virtual network | `vnet-g2a-postgres` | `centralus` · `10.43.0.0/16` · delegated PostgreSQL subnet `10.43.0.0/28` · globally peered to `vnet-g2a` |
 | Log Analytics workspace | `log-g2a` | PerGB2018 · 30-day retention · daily cap 10 GB with an 80 % warning |
 | Application Insights | `appi-g2a` | workspace-based |
 | Event Hubs namespace | `evhns-g2a-{suffix}` | Standard, 1 TU · hub `gate-readings` (4 partitions, 1-day retention) · consumer group `alert-engine` |
-| Storage account | `stg2a{suffix}` | Standard LRS · container `checkpoints` |
+| Storage account | `stg2a{suffix}` | Standard LRS · container `checkpoints` · Blob private endpoint in `vnet-g2a` · public network access disabled |
 | Container registry | `acrg2a{suffix}` | Basic |
 | Container Apps environment | `cae-g2a` | Consumption · logs to `log-g2a` |
 | Container App | `alert-engine` | single revision mode · **min 2 / max 2 replicas** (fixed, so the leak timing is predictable) · no ingress |
@@ -319,7 +319,7 @@ link to the evidence.
 
 ## B10. Acceptance checks
 
-1. Baseline for 30 minutes: p95 gate-to-alert < 30 s; no fired `slo-*` or `anomaly-*` alerts. Confirm PostgreSQL private DNS resolution and connectivity from Container Apps over the peering; public network access remains disabled.
+1. Baseline for 30 minutes: p95 gate-to-alert < 30 s; no fired `slo-*` or `anomaly-*` alerts. Confirm PostgreSQL private DNS resolution and connectivity from Container Apps over the peering, and Blob checkpoint access through its private endpoint; public network access remains disabled.
 2. After inject: anomaly alert ≤ 8 min; SLO alert ≤ 15 min; SRE Agent thread created automatically from an alert.
 3. The agent's summary names firmware 3.8, release 1.15.0 (or its PR) and the file and line of the missing dispose.
 4. Approving the rollback brings p95 below 120 s within 5 minutes.
