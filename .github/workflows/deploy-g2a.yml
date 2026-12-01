@@ -44,6 +44,11 @@ jobs:
           done
           dotnet test workloads/gate-to-alert/tests/G2a.GateSim.Tests/G2a.GateSim.Tests.csproj \
             --configuration Release
+          dotnet test workloads/gate-to-alert/tests/G2a.AlertEngine.Tests/G2a.AlertEngine.Tests.csproj \
+            --configuration Release
+      - name: Validate G2A script scope and syntax
+        shell: pwsh
+        run: ./workloads/gate-to-alert/tests/Validate-ControlScripts.ps1
       - name: Build workload container images
         shell: bash
         run: |

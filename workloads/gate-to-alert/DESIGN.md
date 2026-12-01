@@ -27,7 +27,7 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
 | Depots | 24 depots in Texas — `DAL-01`…`DAL-08`, `HOU-01`…`HOU-08`, `SAT-01`…`SAT-08` — five gates each (120 gates) |
 | Vehicles | 6,000 trucks and trailers, 6 tyres each |
 | Gate firmware | `3.7` (baseline) · `3.8` (omits temperature when the sensor battery is below 15 %) |
-| Alert engine versions | `1.14.2` (good) · `1.15.0` (fast path, leaks connections) · `1.15.1` (fix) |
+| Alert engine versions | `1.14.2` (standard baseline) · `1.15.0` (bounded fault simulation; no connection leak) |
 | SLO | 95 % of tyre alerts delivered ≤ 120 s after the gate read |
 | Depot time zone | America/Chicago |
 | Regions (parameters) | workload `southcentralus` · PostgreSQL `centralus` via the approved private-network exception · SRE Agent: any supported region (*verify*) |
@@ -59,7 +59,7 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
 | Storage account | `stg2a{suffix}` | Standard LRS · container `checkpoints` · Blob private endpoint in `vnet-g2a` · public network access disabled |
 | Container registry | `acrg2a{suffix}` | Basic |
 | Container Apps environment | `cae-g2a` | Consumption · logs to `log-g2a` |
-| Container App | `alert-engine` | single revision mode · **min 2 / max 2 replicas** (fixed, so the leak timing is predictable) · no ingress |
+| Container App | `alert-engine` | single revision mode · **min 2 / max 2 replicas** (fixed, so the simulation cap is predictable) · no ingress |
 | Container App | `notifier` | min 1 / max 2 · internal ingress |
 | Container App | `fleet-portal` | 1 replica · external ingress |
 | Container App | `gate-sim` | 1 replica · no ingress |
@@ -97,30 +97,13 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
 - `EventProcessorClient` on `gate-readings`, consumer group `alert-engine`, checkpoints in blob storage.
 - `NpgsqlDataSource` with Entra token authentication (periodic password provider). Connection string: `Maximum Pool Size=50; Timeout=15; Command Timeout=10`.
 - Standard path (temperature present, or `Features__ReadingFastPath=false`): `await using` the connection, load the vehicle profile, evaluate rules, insert the alert, call the notifier.
-- **Fast path (release 1.15.0 — reproduce this bug exactly)**, used when temperature is missing and `Features__ReadingFastPath=true`:
-
-```csharp
-// 1.15.0 — fast path for gate readings without temperature (firmware 3.8, low sensor battery)
-public async Task<TyreAlert?> HandleWithoutTemperatureAsync(GateRead read, CancellationToken ct)
-{
-    var conn = await _dataSource.OpenConnectionAsync(ct);
-    var profile = await _profiles.GetAsync(conn, read.VehicleId, ct);
-    if (read.Tyres.All(t => t.PressureKpa >= profile.MinPressureKpa))
-        return null;   // returns without disposing: the connection never goes back to the pool
-    var alert = TyreRules.Evaluate(read, profile);
-    await _alerts.InsertAsync(conn, alert, ct);
-    await conn.DisposeAsync();
-    return alert;
-}
-```
-
-  Fix in 1.15.1: `await using var conn = await _dataSource.OpenConnectionAsync(ct);`
+- **Bounded simulation (release 1.15.0)**, used only when firmware 3.8 readings omit temperature and `Features__ReadingFastPath=true`: acquire a per-replica concurrency slot, hold at most four read-only connections for at most 90 seconds, then dispose all connections and release the slot in `finally`. Cap the simulation at two concurrent events per replica (eight connections, versus the observed pool maximum of 50). This introduces real, measurable processing delay and pool use without leaking connections or exhausting the pool.
 - Rules: low pressure (below fleet minimum), rapid loss (more than 20 kPa below the last reading for the same tyre — bounded in-memory cache), high temperature (above 75 °C) when present.
 - Telemetry:
-  - consumer span `alert.evaluate` (lands in `AppRequests`) with `gate.firmware`, `reading.has_temperature`, `engine.path` (`standard`|`fast`), `depot.id`, `vehicle.id`, `alert.type`;
-  - Npgsql instrumentation for traces and connection-pool metrics (*verify* metric and attribute names);
+  - consumer span `alert.evaluate` (lands in `AppDependencies`) with `gate.firmware`, `reading.has_temperature`, `engine.path` (`standard`|`bounded-simulation`), `depot.id`, `vehicle.id`, `alert.type`;
+  - Npgsql instrumentation for traces and connection-pool metrics: `db.client.connection.count` with `db.client.connection.state` (`used`|`idle`), and `db.client.connection.max`; verify ongoing telemetry against the live Azure export;
   - histogram `ingest.lag` (seconds, now minus Event Hubs enqueued time); counter `alerts.raised`.
-- Let Npgsql's pool-exhausted exception surface and log it with the read context. Do not swallow it.
+- Log unexpected database exceptions with the read context. The bounded simulation must never exhaust the pool or swallow exceptions.
 
 ### notifier (.NET minimal API)
 - `POST /deliver {alertId, depotId, vehicleId, tyrePosition, type, readAt}`.
@@ -163,20 +146,26 @@ AppTraces
 ```kusto
 AppMetrics
 | where TimeGenerated > ago(24h)
-| where AppRoleName == 'alert-engine' and Name == '<npgsql pool usage metric>'   // verify name and state attribute
-| make-series used = max(Max) default = 0 on TimeGenerated from ago(24h) to now() step 1m
+| where AppRoleName == 'alert-engine'
+| where Name == 'db.client.connection.count'
+| where tostring(Properties['db.client.connection.pool.name']) == 'alert-engine'
+| where tostring(Properties['db.client.connection.state']) == 'used'
+| make-series used = max(Max) default = 0 on TimeGenerated from ago(24h) to now() step 1m by AppRoleInstance
 | extend (flag, score, baseline) = series_decompose_anomalies(used, 3.0, -1, 'linefit')
 | mv-expand TimeGenerated to typeof(datetime), used to typeof(double), flag to typeof(int), baseline to typeof(double)
 | where TimeGenerated > ago(6m) and flag == 1 and used > 2 * baseline
-| summarize hits = count()
+| summarize hits = count() by AppRoleInstance
 | where hits >= 2
 ```
+The live Npgsql instruments are `db.client.connection.count` (states `used` and
+`idle`) and `db.client.connection.max`; the count is in `AppMetrics.Max` and
+the maximum pool size observed is 50 per replica.
 
 **Dynamic-threshold rule `dyn-registry-active-connections`** — metric alert on the PostgreSQL `active_connections` platform metric, dynamic threshold, medium sensitivity, Sev 2. Alerts only after three days and 30 samples of data; keep it for later sessions.
 
 **Segmentation the agent must be able to reproduce**
 ```kusto
-AppRequests
+AppDependencies
 | where AppRoleName == 'alert-engine' and Name == 'alert.evaluate'
 | summarize n = count(), failed = countif(Success == false), p95 = percentile(DurationMs, 95)
     by firmware = tostring(Properties['gate.firmware']),
@@ -189,25 +178,33 @@ AppRequests
 ## B6. The fault
 
 **Inject (T+0)** — `scripts/inject.ps1 -ResourceGroup rg-g2a-lab -Release 1.15.0 -FirmwareShare 0.35 -LowBatteryShare 0.04 -Wave 3 -WaveMinutes 25`
-1. `release.ps1 -Version 1.15.0` — update `alert-engine`: `APP_VERSION=1.15.0`, `GIT_SHA=<merge SHA of the fast-path PR>`, `Features__ReadingFastPath=true` → new revision. Write an Application Insights release annotation with version, SHA and PR link (*verify* current method).
+1. `release.ps1 -Version 1.15.0` — update `alert-engine`: `APP_VERSION=1.15.0`, `GIT_SHA=<merge SHA of the bounded-simulation PR>`, `Features__ReadingFastPath=true` → new revision. Write an Application Insights release annotation with version, SHA and PR link (*verify* current method).
 2. `firmware.ps1 -Share 0.35 -LowBattery 0.04` — update `gate-sim` environment.
 3. `wave.ps1 -Multiplier 3 -Minutes 25` — departure wave, then automatic revert.
 4. Print T+0 in UTC and depot time, plus the expected timeline below.
+
+**Safety bound:** this is a controlled simulation, not a connection leak. Only
+firmware 3.8 readings without temperature enter the path. Each affected event
+may hold at most four read-only connections for 90 seconds; no more than two
+faulted events per replica may do so concurrently. Every connection is
+`await using`-scoped and the concurrency slot is released in `finally`,
+including cancellation and errors. The resulting maximum is eight of the
+observed 50 pool connections per replica. The path never exhausts the pool,
+performs no writes other than the normal alert workflow, and is enabled only
+for the G2A lab.
 
 **Expected timeline (defaults)**
 
 | T+ (min) | What happens | Where it shows |
 |---|---|---|
 | 0 | release 1.15.0 + firmware cohort + departure wave | new revision, release annotation |
-| 1–6 | pool usage per replica climbs from ~3 toward 50 | pool metric; PostgreSQL `active_connections` |
+| 1–6 | bounded pool usage rises, capped at 8 per replica | pool metric; PostgreSQL `active_connections` |
 | 3–6 | `anomaly-registry-connections` fires | Sev 2 alert; health model degraded |
 | 4–7 | SRE Agent opens a thread from the alert | agent portal, Teams |
-| ~6 | pools empty; reads wait up to 15 s then fail; backlog grows | exceptions; `ingest.lag` |
+| ~6 | fault slots are occupied; later reads queue; no pool is exhausted | `ingest.lag`; connection-pool metrics |
 | 8–13 | p95 > 120 s; `slo-gate-to-alert-p95` fires | Sev 1 alert; health model unhealthy; late alerts in fleet-portal |
 | 9–14 | agent posts root cause and the rollback proposal | approval card |
-| approval + 3 | revision 1.14.2 live; fresh pools; backlog drains; p95 < 120 s | health model healthy |
-
-**Leak arithmetic** — leaks per second ≈ `GATE_READS_PER_SEC × DEPARTURE_WAVE × FW38_SHARE × LOW_BATTERY_SHARE × (1 − UNDERINFLATION_RATE)`. Defaults give about 0.24 per second across two replicas, so each 50-connection pool empties in roughly six to seven minutes. Lower `LOW_BATTERY_SHARE` to slow the story down; raise it to speed it up.
+| approval + 3 | revision 1.14.2 live; bounded leases close; backlog drains; p95 < 120 s | health model healthy |
 
 **Rollback** (the agent's proposal; fallback `rollback.ps1`) — `APP_VERSION=1.14.2`, `Features__ReadingFastPath=false`, `GIT_SHA=<1.14.2 SHA>` → new revision; old replicas stop and their connections close.
 
@@ -217,8 +214,8 @@ AppRequests
 
 **Repository history the agent must find**
 - Tag `alert-engine-v1.14.2`.
-- Merged PR "alert-engine: fast path for gate readings without temperature (firmware 3.8)" with the code above behind the flag, a CHANGELOG entry for 1.15.0 and tag `alert-engine-v1.15.0`.
-- No fix branch in advance: the agent's issue starts the fix live (GitHub Copilot coding agent), or show a prepared PR if time is short.
+- Merged PR "alert-engine: bounded fault simulation for firmware 3.8 readings" with the capped path above behind the flag, a CHANGELOG entry for 1.15.0 and tag `alert-engine-v1.15.0`.
+- Do not create a fix branch for a nonexistent leak. The response is to disable the bounded simulation through the approved rollback; any code change remains reviewable as a PR.
 
 ## B7. The seeded alert estate
 
@@ -321,7 +318,7 @@ link to the evidence.
 
 1. Baseline for 30 minutes: p95 gate-to-alert < 30 s; no fired `slo-*` or `anomaly-*` alerts. Confirm PostgreSQL private DNS resolution and connectivity from Container Apps over the peering, and Blob checkpoint access through its private endpoint; public network access remains disabled.
 2. After inject: anomaly alert ≤ 8 min; SLO alert ≤ 15 min; SRE Agent thread created automatically from an alert.
-3. The agent's summary names firmware 3.8, release 1.15.0 (or its PR) and the file and line of the missing dispose.
+3. The agent's summary names firmware 3.8, release 1.15.0 (or its PR), and the code location of the bounded, non-leaking fault simulation. It reports measured pool headroom and lag without claiming a connection leak.
 4. Approving the rollback brings p95 below 120 s within 5 minutes.
 5. `reset.ps1` returns to baseline within 5 minutes, three times in a row.
 6. Estate review: counts per outcome within ±10 % of `expected.json`; one pull request with grouped changes.
@@ -344,7 +341,7 @@ link to the evidence.
 | Phase | Build | Accept |
 |---|---|---|
 | 1 · Workload and telemetry | Bicep for `rg-g2a-lab` and the approved private PostgreSQL region exception; the four services; registry seed; baseline traffic; GitHub Actions build, push and deploy with OIDC | B10.1 |
-| 2 · Fault and scripts | fast-path code, flag, PR history and tags; `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links` | B10.2 (alerts), B10.4–5 |
+| 2 · Fault and scripts | bounded fault-simulation code and flag, PR history and tags; `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links` | B10.2–5, with B10.3 describing the non-leaking simulation |
 | 3 · Operations layer | SLO, anomaly, dynamic-threshold and health alerts; health model; seeded estate and `expected.json`; SRE Agent resource, identity, roles, connectors, knowledge, response plan, scheduled tasks, tool policies, cap; `SETUP-CHECKLIST.md` | B10.2–8 |
 | 4 · Optional | Observability Agent resource | — |
 

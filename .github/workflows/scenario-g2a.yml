@@ -1,0 +1,240 @@
+name: G2A controlled scenario
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Controlled operation in rg-g2a-lab
+        type: choice
+        options:
+          - release
+          - inject
+          - rollback
+          - reset
+          - rehearse
+          - firmware
+          - wave
+          - pause
+          - resume
+          - export-links
+          - teardown
+        required: true
+      pr_url:
+        description: Merged G2A release PR URL for the deployment annotation
+        type: string
+        required: false
+      baseline_image_tag:
+        description: Verified baseline image tag (full Git SHA) for rollback/reset/rehearse
+        type: string
+        required: false
+      baseline_git_sha:
+        description: Verified baseline source SHA
+        type: string
+        required: false
+      fast_path:
+        description: Enable the bounded simulation for a 1.15.0 release
+        type: boolean
+        default: false
+        required: false
+      firmware_share:
+        description: Firmware 3.8 share (0 to 1)
+        type: string
+        default: '0.35'
+        required: false
+      low_battery_share:
+        description: Low battery share (0 to 1)
+        type: string
+        default: '0.04'
+        required: false
+      wave:
+        description: Departure wave multiplier (1 to 3)
+        type: number
+        default: 3
+        required: false
+      wave_minutes:
+        description: Departure wave duration (1 to 25 minutes)
+        type: number
+        default: 25
+        required: false
+      agent_thread_url:
+        description: Optional live SRE Agent thread URL for the rehearsal record
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scenario-g2a
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require the protected deployment branch
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/master" ]]; then
+            echo '::error::G2A Azure operations are permitted only from master.'
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test alert-engine bounded simulation
+        shell: bash
+        run: dotnet test workloads/gate-to-alert/tests/G2a.AlertEngine.Tests/G2a.AlertEngine.Tests.csproj --configuration Release
+      - name: Test gate simulator schedule
+        shell: bash
+        run: dotnet test workloads/gate-to-alert/tests/G2a.GateSim.Tests/G2a.GateSim.Tests.csproj --configuration Release
+      - name: Validate G2A script scope and syntax
+        shell: pwsh
+        run: ./workloads/gate-to-alert/tests/Validate-ControlScripts.ps1
+
+  execute:
+    if: github.ref == 'refs/heads/master'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: g2a-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.G2A_AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.G2A_AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: rg-g2a-lab
+      AZURE_CORE_OUTPUT: none
+      G2A_ACTION: ${{ inputs.action }}
+      G2A_PR_URL: ${{ inputs.pr_url }}
+      G2A_BASELINE_IMAGE_TAG: ${{ inputs.baseline_image_tag }}
+      G2A_BASELINE_GIT_SHA: ${{ inputs.baseline_git_sha }}
+      G2A_FAST_PATH: ${{ inputs.fast_path }}
+      G2A_FIRMWARE_SHARE: ${{ inputs.firmware_share }}
+      G2A_LOW_BATTERY_SHARE: ${{ inputs.low_battery_share }}
+      G2A_WAVE: ${{ inputs.wave }}
+      G2A_WAVE_MINUTES: ${{ inputs.wave_minutes }}
+      G2A_AGENT_THREAD_URL: ${{ inputs.agent_thread_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate OIDC configuration and target scope
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, uuid
+          for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID"):
+              if not os.environ.get(name):
+                  raise SystemExit(f"Missing repository variable {name}")
+              uuid.UUID(os.environ[name])
+          if os.environ["RESOURCE_GROUP"] != "rg-g2a-lab":
+              raise SystemExit("Scenario target must be rg-g2a-lab")
+          if os.environ["GITHUB_REF"] != "refs/heads/master":
+              raise SystemExit("G2A Azure operations are permitted only from master")
+          PY
+      - name: Sign in with workload identity federation
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.G2A_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.G2A_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      - name: Verify the selected subscription and current app registry
+        shell: bash
+        run: |
+          active_subscription="$(az account show --query id --output tsv)"
+          if [[ "$active_subscription" != "$AZURE_SUBSCRIPTION_ID" ]]; then
+            echo '::error::The active Azure subscription does not match the configured G2A subscription.'
+            exit 1
+          fi
+          current_image="$(az containerapp show --name alert-engine \
+            --resource-group "$RESOURCE_GROUP" \
+            --query 'properties.template.containers[0].image' --output tsv)"
+          registry_host="${current_image%%/*}"
+          if [[ ! "$registry_host" =~ ^[A-Za-z0-9]+\.azurecr\.io$ ]]; then
+            echo '::error::The alert-engine image is not hosted in the expected Azure Container Registry.'
+            exit 1
+          fi
+          registry_name="${registry_host%%.*}"
+          az acr show --name "$registry_name" --resource-group "$RESOURCE_GROUP" \
+            --query id --output tsv >/dev/null
+          echo "G2A_REGISTRY_NAME=$registry_name" >> "$GITHUB_ENV"
+      - name: Build and push candidate alert-engine image
+        if: inputs.action == 'release' || inputs.action == 'inject' || inputs.action == 'rehearse'
+        shell: bash
+        run: |
+          az acr login --name "$G2A_REGISTRY_NAME" --only-show-errors
+          docker build \
+            --file workloads/gate-to-alert/docker/Dockerfile \
+            --build-arg APP_PROJECT=workloads/gate-to-alert/src/G2a.AlertEngine/G2a.AlertEngine.csproj \
+            --build-arg APP_DLL=G2a.AlertEngine \
+            --tag "$G2A_REGISTRY_NAME.azurecr.io/alert-engine:$GITHUB_SHA" .
+          docker push "$G2A_REGISTRY_NAME.azurecr.io/alert-engine:$GITHUB_SHA"
+      - name: Run the selected operation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scriptRoot = './workloads/gate-to-alert/scripts'
+          switch ($env:G2A_ACTION) {
+            'release' {
+              $fastPath = [bool]::Parse($env:G2A_FAST_PATH)
+              & "$scriptRoot/release.ps1" -Version '1.15.0' `
+                -ImageTag $env:GITHUB_SHA -GitSha $env:GITHUB_SHA `
+                -PullRequestUrl $env:G2A_PR_URL -FastPath:$fastPath
+            }
+            'inject' {
+              & "$scriptRoot/inject.ps1" -Release '1.15.0' `
+                -FirmwareShare ([double]::Parse($env:G2A_FIRMWARE_SHARE, [Globalization.CultureInfo]::InvariantCulture)) `
+                -LowBatteryShare ([double]::Parse($env:G2A_LOW_BATTERY_SHARE, [Globalization.CultureInfo]::InvariantCulture)) `
+                -Wave ([int]$env:G2A_WAVE) -WaveMinutes ([int]$env:G2A_WAVE_MINUTES) `
+                -ImageTag $env:GITHUB_SHA -GitSha $env:GITHUB_SHA `
+                -PullRequestUrl $env:G2A_PR_URL
+            }
+            'rollback' {
+              & "$scriptRoot/rollback.ps1" `
+                -ImageTag $env:G2A_BASELINE_IMAGE_TAG -GitSha $env:G2A_BASELINE_GIT_SHA `
+                -PullRequestUrl $env:G2A_PR_URL
+            }
+            'reset' {
+              & "$scriptRoot/reset.ps1" `
+                -BaselineImageTag $env:G2A_BASELINE_IMAGE_TAG `
+                -BaselineGitSha $env:G2A_BASELINE_GIT_SHA `
+                -PullRequestUrl $env:G2A_PR_URL
+            }
+            'rehearse' {
+              & "$scriptRoot/rehearse.ps1" `
+                -SimulationImageTag $env:GITHUB_SHA -SimulationGitSha $env:GITHUB_SHA `
+                -BaselineImageTag $env:G2A_BASELINE_IMAGE_TAG `
+                -BaselineGitSha $env:G2A_BASELINE_GIT_SHA `
+                -PullRequestUrl $env:G2A_PR_URL `
+                -AgentThreadUrl $env:G2A_AGENT_THREAD_URL
+            }
+            'firmware' {
+              & "$scriptRoot/firmware.ps1" `
+                -Share ([double]::Parse($env:G2A_FIRMWARE_SHARE, [Globalization.CultureInfo]::InvariantCulture)) `
+                -LowBattery ([double]::Parse($env:G2A_LOW_BATTERY_SHARE, [Globalization.CultureInfo]::InvariantCulture))
+            }
+            'wave' {
+              & "$scriptRoot/wave.ps1" -Multiplier ([int]$env:G2A_WAVE) -Minutes ([int]$env:G2A_WAVE_MINUTES)
+            }
+            'pause' { & "$scriptRoot/pause.ps1" }
+            'resume' { & "$scriptRoot/resume.ps1" }
+            'export-links' {
+              & "$scriptRoot/export-links.ps1" -OutputPath 'lab-links.json'
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("`n### lab-links.json`n" + '```json')
+              Get-Content -Raw 'lab-links.json' | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value '```'
+            }
+            'teardown' { & "$scriptRoot/teardown.ps1" }
+            default { throw "Unsupported G2A action '$env:G2A_ACTION'." }
+          }
+      - name: Clear Azure session
+        if: always()
+        shell: bash
+        run: az account clear
