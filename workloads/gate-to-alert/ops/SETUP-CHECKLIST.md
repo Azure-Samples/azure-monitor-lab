@@ -77,17 +77,23 @@ No portal-only Phase 1 configuration is identified.
   annotation. Keep the simulation disabled until the rest of the demo path is
   verified.
 
-### Phase 3 alert deployment
+### Phase 3 alert and estate deployment
 
-- [ ] Merge the Phase 3 operations PR, then dispatch
-  `Deploy gate-to-alert operations` from `master` with `apply=true`. The job
-  validates and shows a `what-if` before applying only to `rg-g2a-lab`.
+- [ ] PR #18 merged the SLO/anomaly alert foundation and non-fault-specific
+  knowledge files; its deploy job was not run. Merge the separate 60-rule
+  estate change, then dispatch `Deploy gate-to-alert operations` from `master`
+  with `apply=true`. The protected job validates and shows a `what-if` before
+  applying the alert foundation and seed estate only to `rg-g2a-lab`.
 - [ ] Add the presenter's email receiver to `ag-g2a-oncall` through the Azure
   portal. Do not put an address in code or commit history. Read back the group
   and receiver list before running the demo.
 - [ ] Read back both scheduled query rules and their action-group IDs. Run the
   §B5 queries against `log-g2a`; do not report an alert as fired until it
   appears in Azure Monitor.
+- [ ] Read back the seed-rule count and verify every seed has `estate=seed`,
+  references `ag-g2a-estate-noop`, and has no `slo-`, `anomaly-`, or `health-`
+  name prefix. Then run `alert estate review` once and retain the generated PR
+  and outcome counts as B10.6 evidence.
 
 ### Azure SRE Agent setup and readback
 

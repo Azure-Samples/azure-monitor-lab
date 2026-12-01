@@ -5,10 +5,12 @@ on:
     paths:
       - '.github/workflows/deploy-g2a-operations.yml'
       - 'workloads/gate-to-alert/infra/alerts.bicep'
+      - 'workloads/gate-to-alert/infra/estate/**'
+      - 'workloads/gate-to-alert/tests/Validate-AlertEstate.ps1'
   workflow_dispatch:
     inputs:
       apply:
-        description: Create or update only the G2A alert rules and action groups
+        description: Create or update the G2A alert foundation and tagged seed estate
         type: boolean
         default: false
         required: true
@@ -33,7 +35,12 @@ jobs:
         run: az bicep install --version v0.49.2
       - name: Compile operations template
         shell: bash
-        run: az bicep build --file workloads/gate-to-alert/infra/alerts.bicep --outfile "$RUNNER_TEMP/g2a-alerts.json"
+        run: |
+          az bicep build --file workloads/gate-to-alert/infra/alerts.bicep --outfile "$RUNNER_TEMP/g2a-alerts.json"
+          az bicep build --file workloads/gate-to-alert/infra/estate/seed-alerts.bicep --outfile "$RUNNER_TEMP/g2a-seed-alerts.json"
+      - name: Validate seeded alert estate
+        shell: pwsh
+        run: ./workloads/gate-to-alert/tests/Validate-AlertEstate.ps1
 
   deploy:
     if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/master'
@@ -93,18 +100,33 @@ jobs:
             --template-file workloads/gate-to-alert/infra/alerts.bicep \
             --parameters location=southcentralus \
             --only-show-errors
+          az deployment group validate \
+            --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/estate/seed-alerts.bicep \
+            --parameters location=southcentralus postgresLocation=centralus \
+            --only-show-errors
           az deployment group what-if \
             --resource-group rg-g2a-lab \
             --template-file workloads/gate-to-alert/infra/alerts.bicep \
             --parameters location=southcentralus \
             --only-show-errors
-      - name: Deploy G2A alert rules and action groups
+          az deployment group what-if \
+            --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/estate/seed-alerts.bicep \
+            --parameters location=southcentralus postgresLocation=centralus \
+            --only-show-errors
+      - name: Deploy G2A alert foundation and seed estate
         shell: bash
         run: |
           az deployment group create \
             --resource-group rg-g2a-lab \
             --template-file workloads/gate-to-alert/infra/alerts.bicep \
             --parameters location=southcentralus \
+            --only-show-errors
+          az deployment group create \
+            --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/estate/seed-alerts.bicep \
+            --parameters location=southcentralus postgresLocation=centralus \
             --only-show-errors
       - name: Clear Azure session
         if: always()

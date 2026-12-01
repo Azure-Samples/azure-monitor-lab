@@ -1,0 +1,88 @@
+{
+  "expectedCounts": {
+    "total": 60,
+    "outcomes": {
+      "Retire": 28,
+      "Merge": 18,
+      "Tune": 8,
+      "Keep": 6
+    },
+    "categories": {
+      "duplicates": 18,
+      "silent-static": 16,
+      "noisy": 8,
+      "overlapping-log-search": 10,
+      "activity-log": 4,
+      "keepers": 4,
+      "orphans": 0
+    },
+    "orphanNote": "No Azure resources are deleted; no orphan targets are fabricated."
+  },
+  "rules": [
+    { "name": "cpu-high-alert-engine", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "alert-engine", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 50000000, "aggregation": "Average" },
+    { "name": "ALERT-ENGINE-CPU-80", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "alert-engine", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 80000000, "aggregation": "Average" },
+    { "name": "copy-of-engine-cpu-90", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "alert-engine", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 90000000, "aggregation": "Average" },
+    { "name": "cpu-high-gate-sim", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "gate-sim", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 50000000, "aggregation": "Average" },
+    { "name": "GATE-SIM-CPU-80", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "gate-sim", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 80000000, "aggregation": "Average" },
+    { "name": "copy-of-gatesim-cpu-90", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "gate-sim", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 90000000, "aggregation": "Average" },
+    { "name": "cpu-high-notifier", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "notifier", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 50000000, "aggregation": "Average" },
+    { "name": "NOTIFIER-CPU-80", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "notifier", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 80000000, "aggregation": "Average" },
+    { "name": "copy-of-notifier-cpu-90", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "notifier", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 90000000, "aggregation": "Average" },
+    { "name": "cpu-high-fleet-portal", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "fleet-portal", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 50000000, "aggregation": "Average" },
+    { "name": "FLEET-PORTAL-CPU-80", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "fleet-portal", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 80000000, "aggregation": "Average" },
+    { "name": "copy-of-portal-cpu-90", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "fleet-portal", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 90000000, "aggregation": "Average" },
+    { "name": "pg-active-connections-35", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "postgres", "metricName": "active_connections", "operator": "GreaterThan", "threshold": 35, "aggregation": "Average" },
+    { "name": "ops_pg_conn_45", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "postgres", "metricName": "active_connections", "operator": "GreaterThan", "threshold": 45, "aggregation": "Average" },
+    { "name": "ALERT-PG-CONN-50", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "postgres", "metricName": "active_connections", "operator": "GreaterThan", "threshold": 50, "aggregation": "Average" },
+    { "name": "storage-transactions-100", "category": "duplicates", "outcome": "Retire", "type": "metric", "target": "storage", "metricName": "Transactions", "operator": "GreaterThan", "threshold": 100, "aggregation": "Total" },
+    { "name": "STORAGE-TRANSACTIONS-200", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "storage", "metricName": "Transactions", "operator": "GreaterThan", "threshold": 200, "aggregation": "Total" },
+    { "name": "copy-of-storage-transactions-300", "category": "duplicates", "outcome": "Merge", "type": "metric", "target": "storage", "metricName": "Transactions", "operator": "GreaterThan", "threshold": 300, "aggregation": "Total" },
+
+    { "name": "test-mem-engine-999", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "alert-engine", "metricName": "WorkingSetBytes", "operator": "GreaterThan", "threshold": 1000000000000000, "aggregation": "Average" },
+    { "name": "silent-requests-engine", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "alert-engine", "metricName": "Requests", "operator": "GreaterThan", "threshold": 1000000000000, "aggregation": "Total" },
+    { "name": "test-mem-gate-sim-999", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "gate-sim", "metricName": "WorkingSetBytes", "operator": "GreaterThan", "threshold": 1000000000000000, "aggregation": "Average" },
+    { "name": "silent-requests-gate-sim", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "gate-sim", "metricName": "Requests", "operator": "GreaterThan", "threshold": 1000000000000, "aggregation": "Total" },
+    { "name": "test-mem-notifier-999", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "notifier", "metricName": "WorkingSetBytes", "operator": "GreaterThan", "threshold": 1000000000000000, "aggregation": "Average" },
+    { "name": "silent-requests-notifier", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "notifier", "metricName": "Requests", "operator": "GreaterThan", "threshold": 1000000000000, "aggregation": "Total" },
+    { "name": "test-mem-portal-999", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "fleet-portal", "metricName": "WorkingSetBytes", "operator": "GreaterThan", "threshold": 1000000000000000, "aggregation": "Average" },
+    { "name": "silent-requests-portal", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "fleet-portal", "metricName": "Requests", "operator": "GreaterThan", "threshold": 1000000000000, "aggregation": "Total" },
+    { "name": "test-pg-cpu-99", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "postgres", "metricName": "cpu_percent", "operator": "GreaterThan", "threshold": 99, "aggregation": "Average" },
+    { "name": "test-pg-storage-99", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "postgres", "metricName": "storage_percent", "operator": "GreaterThan", "threshold": 99, "aggregation": "Average" },
+    { "name": "test-pg-memory-99", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "postgres", "metricName": "memory_percent", "operator": "GreaterThan", "threshold": 99, "aggregation": "Average" },
+    { "name": "test-pg-connections-10000", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "postgres", "metricName": "active_connections", "operator": "GreaterThan", "threshold": 10000, "aggregation": "Average" },
+    { "name": "silent-storage-capacity", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "storage", "metricName": "UsedCapacity", "operator": "GreaterThan", "threshold": 1000000000000000, "aggregation": "Average" },
+    { "name": "silent-storage-transaction-count", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "storage", "metricName": "Transactions", "operator": "GreaterThan", "threshold": 1000000000000, "aggregation": "Total" },
+    { "name": "silent-storage-ingress", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "storage", "metricName": "Ingress", "operator": "GreaterThan", "threshold": 1000000000000000, "aggregation": "Total" },
+    { "name": "silent-storage-egress", "category": "silent-static", "outcome": "Retire", "type": "metric", "target": "storage", "metricName": "Egress", "operator": "GreaterThan", "threshold": 1000000000000000, "aggregation": "Total" },
+
+    { "name": "noisy-engine-usage-1", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "alert-engine", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 1, "aggregation": "Average" },
+    { "name": "noisy-engine-usage-2", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "alert-engine", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 2, "aggregation": "Average" },
+    { "name": "noisy-gate-sim-usage-1", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "gate-sim", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 1, "aggregation": "Average" },
+    { "name": "noisy-gate-sim-usage-2", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "gate-sim", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 2, "aggregation": "Average" },
+    { "name": "noisy-notifier-usage-1", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "notifier", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 1, "aggregation": "Average" },
+    { "name": "noisy-notifier-usage-2", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "notifier", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 2, "aggregation": "Average" },
+    { "name": "noisy-portal-usage-1", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "fleet-portal", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 1, "aggregation": "Average" },
+    { "name": "noisy-portal-usage-2", "category": "noisy", "outcome": "Tune", "type": "metric", "target": "fleet-portal", "metricName": "UsageNanoCores", "operator": "GreaterThan", "threshold": 2, "aggregation": "Average" },
+
+    { "name": "exception-count-engine-0", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "engineFailures", "threshold": 0 },
+    { "name": "ops_engine_failures_1", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "engineFailures", "threshold": 1 },
+    { "name": "copy-of-engine-errors-2", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "engineFailures", "threshold": 2 },
+    { "name": "ALERT-ENGINE-FAILED-3", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "engineFailures", "threshold": 3 },
+    { "name": "engine-exception-count-4", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "engineFailures", "threshold": 4 },
+    { "name": "exception-count-notifier-0", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "notifierFailures", "threshold": 0 },
+    { "name": "ops_notifier_failures_1", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "notifierFailures", "threshold": 1 },
+    { "name": "copy-of-notifier-errors-2", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "notifierFailures", "threshold": 2 },
+    { "name": "ALERT-NOTIFIER-FAILED-3", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "notifierFailures", "threshold": 3 },
+    { "name": "notifier-exception-count-4", "category": "overlapping-log-search", "outcome": "Merge", "type": "log", "queryKey": "notifierFailures", "threshold": 4 },
+
+    { "name": "Any-Write-in-Resource-Group", "category": "activity-log", "outcome": "Keep", "type": "activity" },
+    { "name": "activity-admin-write-g2a", "category": "activity-log", "outcome": "Keep", "type": "activity" },
+    { "name": "RG-Activity-1", "category": "activity-log", "outcome": "Retire", "type": "activity" },
+    { "name": "ops_activity_admin", "category": "activity-log", "outcome": "Retire", "type": "activity" },
+
+    { "name": "keeper-registry-active-connections", "category": "keepers", "outcome": "Keep", "type": "metric", "target": "postgres", "metricName": "active_connections", "operator": "GreaterThan", "threshold": 100, "aggregation": "Average" },
+    { "name": "keeper-engine-restart-count", "category": "keepers", "outcome": "Keep", "type": "metric", "target": "alert-engine", "metricName": "RestartCount", "operator": "GreaterThan", "threshold": 0, "aggregation": "Total" },
+    { "name": "keeper-checkpoint-availability", "category": "keepers", "outcome": "Keep", "type": "metric", "target": "storage", "metricName": "Availability", "operator": "LessThan", "threshold": 99, "aggregation": "Average" },
+    { "name": "keeper-portal-request-volume", "category": "keepers", "outcome": "Keep", "type": "metric", "target": "fleet-portal", "metricName": "Requests", "operator": "GreaterThan", "threshold": 10000, "aggregation": "Total" }
+  ]
+}
