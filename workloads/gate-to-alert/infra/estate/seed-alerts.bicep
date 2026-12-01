@@ -93,7 +93,7 @@ resource metricSeedRules 'Microsoft.Insights/metricAlerts@2018-03-01' = [for rul
     targetResourceType: targets[rule.target].type
     targetResourceRegion: targets[rule.target].region
     evaluationFrequency: 'PT15M'
-    windowSize: 'PT15M'
+    windowSize: rule.metricName == 'UsedCapacity' ? 'PT1H' : 'PT15M'
     criteria: {
       'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
       allOf: [

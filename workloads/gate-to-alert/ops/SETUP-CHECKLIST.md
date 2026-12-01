@@ -89,11 +89,12 @@ No portal-only Phase 1 configuration is identified.
 
 - [ ] PR #18 merged the SLO/anomaly alert foundation and non-fault-specific
   knowledge files; PR #19 merged the 60-rule estate. Phase 2 is complete.
-  Phase 3 run `46737029834` passed validation and received approval but failed
-  before what-if/apply: `AZURE_CORE_OUTPUT=none` suppressed the default output
-  from the exact-scope `az group exists` check. The workflow now specifies
-  `--output tsv`; merge the fix and rerun through `g2a-deploy`, then verify
-  what-if/apply stayed within `rg-g2a-lab` and read back the deployed rules.
+  Phase 3 run `46739256552` passed validation, scope checks, and what-if. The
+  alert foundation deployed, but seed apply stopped at
+  `silent-storage-capacity`: `UsedCapacity` rejects a 15-minute metric window.
+  The manifest now uses the documented `PT1H` window for that metric. Merge
+  the fix and rerun through `g2a-deploy`; then confirm the missing rule is
+  created and all 60 seed rules meet the scope/tag/action-group checks.
 - [ ] Add the presenter's email receiver to `ag-g2a-oncall` through the Azure
   portal. Do not put an address in code or commit history. Read back the group
   and receiver list before running the demo.

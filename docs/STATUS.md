@@ -1,19 +1,21 @@
-# Gate-to-alert status (Phase 2 verified; Phase 3 deployment blocked before apply)
+# Gate-to-alert status (Phase 2 verified; Phase 3 partially deployed)
 
 Azure audit date: 2026-12-01; telemetry snapshot through `18:37:19Z`;
 application and annotation readback at `20:19Z`.
 Scope: the selected subscription and only `rg-g2a-lab` and `rg-g2a-agent`.
-Live GitHub readback at `20:23Z`: PRs #17–#20 are merged. Release run
+Live GitHub readback at `20:39Z`: PRs #17–#21 are merged. Release run
 `46734720777` completed successfully after its protected `g2a-deploy`
 approval. `alert-engine--0000004` is healthy and active on image/SHA
 `d5544c61699ea0054b5e698dabf6975d73cf2183`, version `1.15.0`, with two
 replicas and `Features__ReadingFastPath=false`. The documented annotation-list
 GET returned the deployment annotation at `20:16:08Z` (ID
-`a96c0bed-ae98-4582-923d-571cc58032ec`). Phase 3 run `46737029834` passed
-validation and its protected approval, then failed at the exact-scope guard
-before what-if or apply. `AZURE_CORE_OUTPUT=none` suppressed the default
-`az group exists` output; the workflow fix now requests `--output tsv`. No
-Azure changes were made by the failed run.
+`a96c0bed-ae98-4582-923d-571cc58032ec`). Phase 3 run `46737029834` failed
+before apply at the exact-scope guard; PR #21 fixed its suppressed default CLI
+output. Rerun `46739256552` passed scope validation and what-if, deployed the
+alert foundation, then partially applied the seed estate before Azure rejected
+`silent-storage-capacity`: Storage `UsedCapacity` does not accept a 15-minute
+metric window. Live Resource Graph shows both action groups, both intended
+SLO/anomaly rules, and 59 of 60 seed rules. No resources were deleted.
 PR #15 fixed Docker startup; PR #16 added private checkpoint connectivity.
 PR #17's bounded simulation is merged and deployed with the simulation
 disabled.
@@ -62,7 +64,7 @@ present; costs and AAU remain unmeasured.
 | A · Workload and telemetry | Segmentation attributes | `gate.firmware`, `reading.has_temperature`, and `engine.path` present in §B5 segmentation query | 9,752 `alert.evaluate` spans; all three attributes populated; firmware 3.7, temperature present, standard path | Done | Corrected `AppDependencies` query over 30 minutes → 9,752, 0 failed, p95 51.31 ms | Phase 2 must generate the distinct fault-path evidence safely |
 | A · Workload and telemetry | Npgsql connection-pool metric | Identify actual emitted metric and state attribute | `db.client.connection.count` with `used`/`idle`; `db.client.connection.max`; pool `alert-engine`; capacity 50 per replica, max used observed 1 | Done | `AppMetrics` over 10 minutes, grouped by name/state/replica using `Max` → live values and dimensions | Use the verified instrument and state in the anomaly query |
 | A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | Phase 2 release run `46734720777` succeeded with OIDC; app and annotation verified | Done | `gh run view 46734720777` → all jobs succeeded; Azure readbacks confirm revision `alert-engine--0000004` and annotation `a96c0bed-ae98-4582-923d-571cc58032ec` | Continue to Phase 3 deployment |
-| B · Fault and scripts | Controlled scenario workflow | Protected OIDC dispatch, master-only, scoped to `rg-g2a-lab`; tests before Azure actions | Phase 2 run `46734720777` succeeded; Phase 3 run `46737029834` passed validation and approval but failed its scope guard before any deployment | Partial | `gh run view 46737029834 --log-failed` → guard did not see default output because `AZURE_CORE_OUTPUT=none`; explicit `--output tsv` locally returns `true` | Merge the explicit-output guard fix and rerun the protected Phase 3 workflow |
+| B · Fault and scripts | Controlled scenario workflow | Protected OIDC dispatch, master-only, scoped to `rg-g2a-lab`; tests before Azure actions | Phase 2 run `46734720777` succeeded; Phase 3 rerun `46739256552` passed scope and what-if but failed during seed apply | Partial | `gh run view 46739256552 --log-failed` → `silent-storage-capacity` rejected at PT15M; alert foundation deployed and 59 seed rules exist | Merge the `UsedCapacity` window fix and rerun the protected Phase 3 workflow |
 | A · Workload and telemetry | Latest repository workflow runs (context only) | Build and deployment run for this workload | Latest G2A deployment run `46707096563` succeeded | Done | `gh run view 46707096563` → `completed`, conclusion `success` | None |
 | B · Fault and scripts | Bounded 1.15.0 fault simulation | §B6 path behind `Features__ReadingFastPath`, with bounded concurrency and disposal | PR #17 merged and deployed; fast path remains disabled | Partial | `az containerapp show` → image SHA `d5544c61699ea0054b5e698dabf6975d73cf2183`, version `1.15.0`, flag `false` | Keep disabled until Phase 3 and B10 checks pass |
 | B · Fault and scripts | Release tags | `alert-engine-v1.14.2` and `alert-engine-v1.15.0` | Neither local nor remote tag found | Missing | `git tag --list 'alert-engine-v*'` and `git ls-remote --tags origin 'refs/tags/alert-engine-v*'` → no matches | Establish tags as part of Phase 2 history |
@@ -71,11 +73,11 @@ present; costs and AAU remain unmeasured.
 | B · Fault and scripts | Fix branch | No fix branch prepared in advance | No matching `fix` branch among the inspected local/remote refs | Done | `git branch --all` and `git ls-remote origin 'refs/heads/*fix*'` → no matching branch | Keep absent until the incident flow requests a fix |
 | B · Fault and scripts | Incident scripts | `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`, `resume`, `teardown` | Scripts are merged; no fault-injection or rehearsal action has run. Release deployed 1.15.0 and created its annotation. `teardown` is inventory-only and never deletes resources | Partial | `gh pr view 17` → merged; scope/syntax test passed for 12 scripts; run `46734720777` succeeded | Run only the required protected operations and record each Azure readback |
 | B · Fault and scripts | Release annotation | Documented release annotation method works | Deployment annotation created and read back | Done | `gh run view 46734720777` → annotation create succeeded; documented list GET returned ID `a96c0bed-ae98-4582-923d-571cc58032ec`, category `Deployment`, event `20:16:08Z` | None |
-| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; Phase 3 run `46737029834` failed before what-if/apply; no Azure changes | Merge the explicit-output guard fix and rerun Phase 3; read back rule and action group, then add/read back presenter receiver |
-| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; Phase 3 run `46737029834` failed before what-if/apply; no Azure changes | Merge the explicit-output guard fix and rerun Phase 3; verify rule query and firing history |
+| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | Deployed and enabled; severity 1, 5-minute frequency, 10-minute window, correct workspace scope and action group. Firing history not yet verified | Partial | Scoped Resource Graph readback after run `46739256552` → enabled, severity 1, `PT5M`, `PT10M`, `ag-g2a-oncall` | Verify recent firing history after telemetry has accumulated; add/read back presenter receiver |
+| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | Deployed and enabled; severity 2, 5-minute frequency, 1-day window, correct workspace scope and action group. Firing history not yet verified | Partial | Scoped Resource Graph readback after run `46739256552` → enabled, severity 2, `PT5M`, `P1D`, `ag-g2a-oncall` | Verify query semantics and firing history; preserve the 24-hour band |
 | C · Alerts and health | `dyn-registry-active-connections` | Optional dynamic-threshold alert | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
 | C · Alerts and health | Health model and `health-*` alerts | Optional `hm-g2a-gate-to-alert` model and alerts | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
-| C · Alerts and health | Seeded estate | `infra/estate/expected.json`; Wednesday minimum about 60 rules; every seed tagged `estate=seed`, uses `ag-g2a-estate-noop`, and avoids reserved prefixes | PR #19 merged the 60-rule manifest and Bicep; Phase 3 workflow failed before apply | Partial | `gh pr view 19` → merged; Phase 3 validation passed; scope guard failed before what-if/apply | Merge the explicit-output guard fix and rerun Phase 3; read back all seed rules, tags, scopes, and action groups |
+| C · Alerts and health | Seeded estate | `infra/estate/expected.json`; Wednesday minimum about 60 rules; every seed tagged `estate=seed`, uses `ag-g2a-estate-noop`, and avoids reserved prefixes | 59/60 deployed before `silent-storage-capacity` failed; live counts: 45 metric, 10 log, 4 activity rules. Re-run must add the missing metric rule | Partial | Resource Graph after run `46739256552` → 59 seeds; 18 duplicates, 4 keepers, 8 noisy, 15 silent-static, 10 overlapping-log-search, 4 activity-log | Merge the `UsedCapacity` PT1H fix; rerun idempotently and verify all 60 tags, scopes, and no-op action-group links |
 | D · Azure SRE Agent | `sre-g2a` | Agent in `rg-g2a-agent`; supported region/provider; 2,000 monthly AAU cap | Agent not found; user approved provisioning in Central US with a 2,000 AAU cap; subscription/provider availability still requires portal verification | Missing | `az group exists --name rg-g2a-agent` → `false`; Microsoft Learn lists `centralus`; user approval recorded | Confirm an available provider in the portal before creating the billable agent/group; read back the AAU cap |
 | D · Azure SRE Agent | Agent identity and RBAC | Reader on `rg-g2a-lab`, Monitoring Reader, Log Analytics Reader on `log-g2a`, and Container Apps Contributor only on `alert-engine` | Identity and assignments not found | Missing | Agent resource group absent | Apply and compare exact assignments with §B3; reject broader write scope |
 | D · Azure SRE Agent | Azure Monitor and GitHub connectors | Monitor alerts scoped to `rg-g2a-lab`; GitHub App connected to this repository | Not configured or verifiable; agent absent | Manual – verify in portal | Microsoft Learn documents connector sub-resources and GET/PUT, but no live agent exists to inspect | Configure only after approved agent creation; read back connector scope and repository |
@@ -93,9 +95,10 @@ present; costs and AAU remain unmeasured.
 
 The §B12 minimum for Wednesday is not met. Phase 2 is complete: `alert-engine`
 1.15.0 is healthy with the fast path disabled, and its deployment annotation
-is present. Phase 3's alert and 60-rule estate deployment passed validation
-and approval but hit a scope-guard output issue before what-if/apply; a narrow
-workflow fix is required before rerunning it.
+is present. Phase 3's SLO/anomaly rules and action groups are deployed; 59 of
+the 60 seed rules were created. Azure rejected the last seed rule because its
+`UsedCapacity` metric window was 15 minutes; the template fix sets it to one
+hour. Re-run and full live estate validation are still required.
 The Docker and private Blob connectivity fixes are deployed, live telemetry is
 flowing, and §B10.1 passed its recorded baseline. PR #18's SLO/anomaly alert
 foundation and PR #19's 60-rule Wednesday-minimum estate are merged but not
@@ -237,14 +240,15 @@ or any other resource group.
   untagged Application Insights component. PR #20 merged at
   `d5544c61699ea0054b5e698dabf6975d73cf2183`.
 - PR #18 merged the Phase 3 alert foundation and non-fault-specific knowledge
-  files. Phase 3 run `46737029834` passed Bicep compilation and estate
-  validation and received protected approval, then failed at the exact-scope
-  guard before what-if/apply because `AZURE_CORE_OUTPUT=none` suppressed the
-  default `az group exists` output. A local read-only reproduction confirms
-  `--output tsv` returns `true` for `rg-g2a-lab`.
+  files. After the scope-output fix in PR #21, Phase 3 run `46739256552` passed
+  validation, OIDC, exact-scope checks, and what-if. The alert foundation
+  deployed successfully; the seed deployment then failed on
+  `silent-storage-capacity` because `UsedCapacity` rejects a `PT15M` window.
+  Live Resource Graph confirms both SLO/anomaly rules and 59 seed rules.
 - PR #19 merged the 60-rule seed estate. `az bicep build` passed for both
   `infra/alerts.bicep` and `infra/estate/seed-alerts.bicep`;
   `Validate-AlertEstate.ps1` validated 60 unique names, categories, outcomes,
-  and allowed metric IDs. Azure deployment and live rule readbacks are pending.
+  and allowed metric IDs. Azure has 59 seed rules; the template now assigns
+  `PT1H` to the Storage `UsedCapacity` metric before the protected rerun.
 - B10.2–8 remain pending; no SLO/anomaly firing, agent thread, estate review,
   or cost/AAU result is claimed.
