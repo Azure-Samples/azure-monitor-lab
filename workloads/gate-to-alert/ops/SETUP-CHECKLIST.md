@@ -69,14 +69,18 @@ No portal-only Phase 1 configuration is identified.
 
 ### Phase 2 release gate
 
-- [ ] Review and approve the protected `g2a-deploy` environment for workflow
-  run `46722961726` before it can update `alert-engine`. The run builds the
-  merged 1.15.0 image with `Features__ReadingFastPath=false`; no Azure write
-  occurs until the environment gate is approved.
-- [ ] After it completes, read back the running revision, image tag, `APP_VERSION`,
-  `GIT_SHA`, and feature flag. Read back the Application Insights deployment
-  annotation. Keep the simulation disabled until the rest of the demo path is
-  verified.
+- [x] Approve the protected `g2a-deploy` environment for workflow run
+  `46722961726`. The 1.15.0 image was deployed with
+  `Features__ReadingFastPath=false`.
+- [x] Read back the running revision, image tag, `APP_VERSION`, `GIT_SHA`, and
+  feature flag. Revision `alert-engine--0000003` is healthy and active on
+  image/SHA `26a3764837f0d157ff3de798507deee18d2217c3`, version `1.15.0`,
+  fast path `false`.
+- [ ] Fix the shared Application Insights target resolver and add its
+  StrictMode regression test (PR #20). The release run failed after the app
+  update because `appi-g2a` has no optional `amlab-component` tag. After PR #20
+  merges, rerun the protected release and read back the Deployment annotation.
+  Keep the simulation disabled until the rest of the demo path is verified.
 
 ### Phase 3 alert and estate deployment
 

@@ -75,17 +75,19 @@ vehicle table counts remain a partial audit item, not a B10.1 blocker.
 
 ## Priority 2 — §B12 Phase 2: fault and scripts
 
-**Files:** Implemented locally: the `alert-engine` 1.15.0 bounded simulation
-behind `Features__ReadingFastPath`, targeted cap/disposal tests, workload
+**Files:** PR #17 merged the `alert-engine` 1.15.0 bounded simulation behind
+`Features__ReadingFastPath`, targeted cap/disposal tests, workload
 `CHANGELOG.md`, and workload-scoped scripts for `inject`, `release`,
 `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`,
 `resume`, and `teardown`. Added a master-only OIDC scenario workflow and
 script/test validation. `teardown` is inventory-only to honor the no-delete
 boundary. Reuse
 `scripts/send-release-annotation.ps1` with explicit `-ResourceGroup` and
-`-AppInsightsName` rather than editing the shared helper; verify the live result
-only after `appi-g2a` exists. Create the 1.14.2/1.15.0 release tags only against
-the corresponding verified commits; do not invent a SHA or backdate a release.
+`-AppInsightsName`. The first release run exposed that the shared resolver
+assumed every component had optional tags; PR #20 fixes this without changing
+customer-target exclusions and adds a StrictMode regression test. Create the
+1.14.2/1.15.0 release tags only against corresponding verified commits; do not
+invent a SHA or backdate a release.
 
 **Azure resources:** Only `alert-engine` and `gate-sim` in `rg-g2a-lab`, and
 `appi-g2a` for the release annotation. No changes to the existing lab's
@@ -107,15 +109,18 @@ the fast-path flag, restore firmware share to zero and departure wave to one,
 and verify recovery. Retain all Azure resources.
 
 **Current state:** PR #17 merged to `master` at `26a3764837f0d157ff3de798507deee18d2217c3`.
-Protected release workflow run `46722961726` passed validation and is waiting
-for the `g2a-deploy` environment approval; the Azure deployment has not started.
-Do not enable the bounded simulation during this initial release.
+Protected release workflow run `46722961726` updated `alert-engine` to
+revision `alert-engine--0000003`, image/SHA
+`26a3764837f0d157ff3de798507deee18d2217c3`, with version `1.15.0` and the
+fast path disabled. The job then failed while resolving the untagged
+`appi-g2a` component for the release annotation. PR #20 fixes that resolver;
+after it merges, rerun the protected release and verify the annotation.
 
 **Local validation:** Four bounded-simulation tests pass; the PowerShell
 scope/syntax test passes for 12 scripts; the Phase 2 protected workflow passed
 its validation job, and the Phase 3 alert template compiles locally. The
-`alert-engine` release annotation, release tags, and B10.2–5 checks remain
-pending until deployment and Phase 3 prerequisites are complete.
+The release annotation and named release tags remain pending; B10.2–5 still
+require the Phase 3 prerequisites.
 
 **Acceptance:** Run the §B10.5 reset test after Phase 1 supplies baseline
 telemetry. §B10.2 and §B10.4 are end-to-end checks that require the SLO/anomaly

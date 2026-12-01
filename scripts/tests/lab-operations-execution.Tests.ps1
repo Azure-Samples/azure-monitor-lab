@@ -330,6 +330,15 @@ try {
   if (-not $rejected -or $fixture.Calls.Count -ne $before) {
     throw 'Supplied inventory, including an explicit empty array, must not trigger unscoped CLI discovery.'
   }
+  $strictResolution = & {
+    Set-StrictMode -Version Latest
+    . (Join-Path $scriptDirectory 'app-insights-target.ps1')
+    Resolve-LabAppInsightsName -ResourceGroup 'test-rg' -AppInsightsName 'appi-g2a' `
+      -WebAppName '' -Components @(@{ name = 'appi-g2a' })
+  }
+  if ($strictResolution -cne 'appi-g2a') {
+    throw 'An untagged, explicitly selected Application Insights component must resolve under StrictMode.'
+  }
   foreach ($mode in @('dual', 'reversed', 'single', 'cafe')) {
     $fixture.AppInsightsMode = $mode
     if ((Resolve-LabAppInsightsName -ResourceGroup 'test-rg') -cne 'appi-amlab-test') { throw 'Standalone core discovery changed with inventory order.' }

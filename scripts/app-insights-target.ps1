@@ -20,8 +20,25 @@ function Resolve-LabAppInsightsName {
     $Components = @($json | ConvertFrom-Json)
   }
   $components = @($Components | Where-Object {
-    $_.tags.'amlab-component' -cne 'customer-web-app' -and $_.name -notlike '*-customer' -and
-    $_.name -notmatch '^appi-cafe-[a-z0-9]{13}$'
+    $componentName = [string]$_.name
+    $tags = $null
+    if ($_ -is [System.Collections.IDictionary]) {
+      if ($_.Contains('tags')) { $tags = $_['tags'] }
+    } else {
+      $tagsProperty = $_.PSObject.Properties['tags']
+      if ($tagsProperty) { $tags = $tagsProperty.Value }
+    }
+
+    $componentTag = $null
+    if ($tags -is [System.Collections.IDictionary]) {
+      if ($tags.Contains('amlab-component')) { $componentTag = $tags['amlab-component'] }
+    } elseif ($null -ne $tags) {
+      $componentTagProperty = $tags.PSObject.Properties['amlab-component']
+      if ($componentTagProperty) { $componentTag = $componentTagProperty.Value }
+    }
+
+    $componentTag -cne 'customer-web-app' -and $componentName -notlike '*-customer' -and
+    $componentName -notmatch '^appi-cafe-[a-z0-9]{13}$'
   })
   if ($AppInsightsName) { $components = @($components | Where-Object name -CEQ $AppInsightsName) }
   if ($components.Count -ne 1) {
