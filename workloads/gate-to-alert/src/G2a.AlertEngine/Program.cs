@@ -2,6 +2,7 @@ using Azure.Messaging.EventHubs;
 using Azure.Messaging.EventHubs.Processor;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Azure.Storage.Blobs;
+using G2a.AlertEngine;
 using G2a.Shared;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Metrics;
@@ -22,6 +23,7 @@ builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics.AddMeter(Telemetry.MeterName).AddMeter("Npgsql"))
     .UseAzureMonitor();
 builder.Services.AddSingleton(_ => Database.CreateDataSource("alert-engine"));
+builder.Services.AddSingleton(dataSource => new BoundedFaultSimulation(dataSource.GetRequiredService<Npgsql.NpgsqlDataSource>()));
 builder.Services.AddSingleton(new HttpClient
 {
     BaseAddress = new Uri(Database.Required("NOTIFIER_URL"), UriKind.Absolute),
@@ -32,6 +34,7 @@ await builder.Build().RunAsync();
 
 internal sealed class AlertEngineWorker(
     Npgsql.NpgsqlDataSource dataSource,
+    BoundedFaultSimulation faultSimulation,
     HttpClient notifier,
     ILogger<AlertEngineWorker> logger) : BackgroundService
 {
@@ -78,11 +81,22 @@ internal sealed class AlertEngineWorker(
             new KeyValuePair<string, object?>("gate.firmware", read.Firmware));
 
         using var activity = Telemetry.ActivitySource.StartActivity("alert.evaluate");
+        var hasTemperature = read.Tyres.All(tyre => tyre.TemperatureC.HasValue);
+        var simulateFault = string.Equals(
+            Environment.GetEnvironmentVariable("Features__ReadingFastPath"),
+            "true",
+            StringComparison.OrdinalIgnoreCase)
+            && read.Firmware == "3.8"
+            && !hasTemperature;
+        var enginePath = simulateFault ? "bounded-simulation" : "standard";
         activity?.SetTag("gate.firmware", read.Firmware);
-        activity?.SetTag("reading.has_temperature", read.Tyres.All(tyre => tyre.TemperatureC.HasValue));
-        activity?.SetTag("engine.path", "standard");
+        activity?.SetTag("reading.has_temperature", hasTemperature);
+        activity?.SetTag("engine.path", enginePath);
         activity?.SetTag("depot.id", read.DepotId);
         activity?.SetTag("vehicle.id", read.VehicleId);
+
+        if (simulateFault)
+            await faultSimulation.RunAsync(args.CancellationToken);
 
         await using var connection = await dataSource.OpenConnectionAsync(args.CancellationToken);
         await using var lookup = new Npgsql.NpgsqlCommand(
@@ -96,7 +110,6 @@ internal sealed class AlertEngineWorker(
         }
 
         var appVersion = Environment.GetEnvironmentVariable("APP_VERSION") ?? "0.1.0";
-        var enginePath = "standard";
         foreach (var tyre in read.Tyres)
         {
             if (!minimums.TryGetValue(tyre.Position, out var minimum))

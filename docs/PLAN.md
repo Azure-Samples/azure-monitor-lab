@@ -1,12 +1,14 @@
 # Gate-to-alert remaining work plan
 
 This plan tracks the implementation order for the Wednesday minimum in §B12.
-The user has approved proceeding through the remaining work. The Dockerfile
-remediation was merged in PR #15 and deployment run `46695237501` succeeded.
-Three apps are healthy; `alert-engine` still fails checkpoint validation with a
-Blob 403. The live Storage account has public network access disabled, but lacks
-a private endpoint and private DNS zone; restore the private path through the
-G2A workflow, then measure B10.1 before starting Phase 2.
+The user has approved proceeding through the remaining work. PR #15 fixed
+Docker startup and PR #16 added private checkpoint connectivity; deployment
+run `46707096563` succeeded. The private endpoint is approved, DNS is linked,
+and live telemetry is flowing. A database-backed Container Apps GET confirmed
+PostgreSQL name resolution/connectivity over the peering. B10.1 now passes:
+the 30-minute SLI query through `18:37:19Z` returned 279 alerts at p95
+249.7409 ms, with no SLO/anomaly rules present. Exact gate and vehicle table
+counts remain unverified and are tracked as a partial Phase 1 audit item.
 
 ## Repository and deployment boundaries
 
@@ -47,44 +49,39 @@ G2A workflow, then measure B10.1 before starting Phase 2.
 
 ## Priority 1 — §B12 Phase 1: restore checkpoint access and accept baseline
 
-**Files:** Add the Blob private-endpoint subnet, private endpoint, and
-`privatelink.blob.core.windows.net` zone/link to
-`workloads/gate-to-alert/infra/main.bicep`; keep Storage public network access
-disabled. Document the network path and acceptance check in
-`workloads/gate-to-alert/DESIGN.md`; update `docs/STATUS.md` and
-`docs/VERIFIED.md`. The Dockerfile `APP_DLL` fix, hosted validation, and
-deployment are already complete in PR #15; do not edit the existing lab's IaC
-or deployment workflow.
+**Files:** Phase 1 implementation is complete: the Blob private-endpoint
+subnet, endpoint, DNS zone/link, status evidence, and verification references
+are merged. B10.1 has now passed; the broader audit still has unverified gate
+and vehicle table counts, which do not block Phase 2.
 
-**Azure resources:** Add the private-endpoint subnet, Storage Blob private
-endpoint, and private DNS zone/link in `rg-g2a-lab` through the protected G2A
-GitHub Actions workflow. Preserve public network access as disabled, the
-approved Central US PostgreSQL exception, and the existing Container
-Apps-managed `ME_*` group; do not modify unrelated resources.
+**Azure resources:** The private-endpoint subnet, Storage Blob private
+endpoint, and private DNS zone/link are deployed in `rg-g2a-lab` through the
+protected G2A workflow. Storage public access remains disabled.
 
 **Risk to the existing lab:** Low and isolated to the G2A VNet/Storage account.
-The private endpoint adds cost and depends on DNS propagation. It does not
-widen public access or change the shared lab.
+The endpoint adds cost; public access remains disabled and the shared lab is
+unchanged.
 
-**Rollback:** Keep public network access disabled. If app behavior regresses,
-redeploy the last known image through the G2A workflow; if endpoint/DNS
-configuration fails, correct it through the same workflow. Retain all created
-Azure resources and do not modify the existing lab.
+**Rollback:** No rollback is indicated; the endpoint is healthy and restores
+the private checkpoint path. Retain all Azure resources and do not modify the
+existing lab.
 
-**Acceptance:** First confirm private DNS resolves the Storage Blob hostname
-from Container Apps and `alert-engine` stays running and checkpoints readings.
-Then meet §B10.1: after 30 minutes at baseline, measured p95 is under 30 seconds
-and no `slo-*` or `anomaly-*` alert has fired. Record the query, time range,
-row count, p95, and alert check in `docs/STATUS.md`. Do not start Phase 2 until
-this passes.
+**Acceptance:** Storage private endpoint/DNS state is confirmed and the worker
+reports successful Blob operations. A database-backed Container Apps GET also
+confirmed PostgreSQL name resolution/connectivity over the peering. The
+refreshed 30-minute window passed with 279 delivered alerts and p95 249.7409 ms;
+no `slo-*` or `anomaly-*` rule exists. Phase 2 is unblocked. Exact gate and
+vehicle table counts remain a partial audit item, not a B10.1 blocker.
 
 ## Priority 2 — §B12 Phase 2: fault and scripts
 
-**Files:** Add the `alert-engine` 1.15.0 fast path behind
-`Features__ReadingFastPath`, targeted tests, workload `CHANGELOG.md`, and
-workload-scoped scripts for `inject`, `release`, `firmware`, `wave`, `rollback`,
-`reset`, `rehearse`, `export-links`, `pause`, `resume`, and `teardown`, plus
-tests and pipeline dispatch entry points. Reuse
+**Files:** Implemented locally: the `alert-engine` 1.15.0 bounded simulation
+behind `Features__ReadingFastPath`, targeted cap/disposal tests, workload
+`CHANGELOG.md`, and workload-scoped scripts for `inject`, `release`,
+`firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`,
+`resume`, and `teardown`. Added a master-only OIDC scenario workflow and
+script/test validation. `teardown` is inventory-only to honor the no-delete
+boundary. Reuse
 `scripts/send-release-annotation.ps1` with explicit `-ResourceGroup` and
 `-AppInsightsName` rather than editing the shared helper; verify the live result
 only after `appi-g2a` exists. Create the 1.14.2/1.15.0 release tags only against
@@ -94,14 +91,25 @@ the corresponding verified commits; do not invent a SHA or backdate a release.
 `appi-g2a` for the release annotation. No changes to the existing lab's
 workloads or release process.
 
-**Risk to the existing lab:** Low with the dedicated resource group and strict
-script allowlist. The intentionally faulty early-return path can exhaust the
-G2A connection pool; it must only be deployable through the G2A workflow, with
-an explicit release/firmware/wave confirmation and a tested rollback path.
+**Safety decision:** The user selected a bounded, non-leaking simulation. For
+firmware 3.8 readings without temperature, cap the simulation at two concurrent
+faulted events and four read-only connections per event, held for at most 90
+seconds; always dispose connections and release the concurrency slot in a
+`finally` path. This caps usage at eight of the observed 50 pool connections
+per replica and uses real pool/lag telemetry; it does not reproduce a leak.
 
-**Rollback:** Dispatch the approved rollback to the verified 1.14.2 image and
-SHA, disable the fast-path flag, restore firmware share to zero and departure
-wave to one, and verify recovery. Retain all Azure resources.
+**Risk to the existing lab:** Low with the dedicated resource group and strict
+script allowlists. The scenario causes a temporary, capped processing delay;
+no unbounded load, connection leak, or resource deletion is permitted.
+
+**Rollback:** Dispatch the rollback to the verified prior image/SHA, disable
+the fast-path flag, restore firmware share to zero and departure wave to one,
+and verify recovery. Retain all Azure resources.
+
+**Local validation:** Four bounded-simulation tests pass; the PowerShell
+scope/syntax test passes for 12 scripts; both G2A workflow files parse as YAML.
+No Azure writes or release annotations have been performed. Changes remain
+unmerged and undeployed; no tags or merged PR exist yet.
 
 **Acceptance:** Run the §B10.5 reset test after Phase 1 supplies baseline
 telemetry. §B10.2 and §B10.4 are end-to-end checks that require the SLO/anomaly
@@ -109,8 +117,9 @@ alerts, SRE Agent response plan, and approval path from Phase 3; record them as
 pending until Phase 3 rather than claiming a Phase 2 pass without those
 prerequisites. After Phase 3, run §B10.2 (anomaly ≤8 min, SLO ≤15 min, automatic
 agent thread), §B10.3 (evidence-backed root cause identifies firmware 3.8,
-release 1.15.0, and the missing-dispose location), and §B10.4 (approved rollback
-recovers p95 below 120 seconds within 5 minutes). Record observed T+ timings.
+release 1.15.0, and the bounded simulation code location without claiming a
+leak), and §B10.4 (approved rollback recovers p95 below 120 seconds within
+5 minutes). Record observed T+ timings and measured pool headroom.
 
 ## Priority 3 — §B12 Phase 3: minimum operations layer
 
