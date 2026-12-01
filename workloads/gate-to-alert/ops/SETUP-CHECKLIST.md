@@ -27,8 +27,11 @@ specific subscription, resource groups, region, and deployment.
 - [ ] Configure an Entra application/service principal with a federated
   credential for issuer `https://token.actions.githubusercontent.com`,
   audience `api://AzureADTokenExchange`, and subject
-  `repo:<OWNER>/<REPO>:environment:g2a-deploy`. Store identifiers as GitHub
-  environment variables, not secrets:
+  `repo:HendrikTilleman@108725926/azure-monitor-lab@1374308622:environment:g2a-deploy`.
+  GitHub issued immutable owner/repository IDs in this repository's OIDC
+  subject; verify the exact subject from the failed Azure login message if the
+  repository or owner changes. Store identifiers as GitHub environment
+  variables, not secrets:
   `G2A_AZURE_CLIENT_ID`, `G2A_AZURE_TENANT_ID`,
   `G2A_AZURE_SUBSCRIPTION_ID`, and `G2A_DEPLOYER_OBJECT_ID`.
 - [ ] Scope the deployment principal's `Contributor` and
@@ -36,6 +39,15 @@ specific subscription, resource groups, region, and deployment.
   The latter can create role assignments within that group, so review every
   resulting assignment in the deployment what-if before applying. The principal
   must not receive subscription scope.
+- [ ] Before PostgreSQL deployment, obtain explicit approval to register the
+  `Microsoft.DBforPostgreSQL` resource provider. This is a subscription-scoped
+  action outside the resource-group deployment workflow; do not run it without
+  approval. Verify `registrationState` with `az provider show` after approval.
+
+  ```powershell
+  az provider register --namespace Microsoft.DBforPostgreSQL --subscription <approved-subscription-id>
+  ```
+
 - [ ] Run the workflow once with `deploy` disabled to verify build and template
   compilation. A deployment run is permitted only after separate approval and
   only from `master`.
