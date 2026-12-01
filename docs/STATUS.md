@@ -1,9 +1,16 @@
-# Gate-to-alert status (Phase 2 implementation in progress)
+# Gate-to-alert status (Phase 3 preparation; Phase 2 deployment pending)
 
 Azure audit date: 2026-12-01, telemetry snapshot through `18:37:19Z`, refreshed
 after deployment run `46707096563`.
 Scope: the selected subscription and only `rg-g2a-lab` and `rg-g2a-agent`.
+Live GitHub readback at `19:08Z`: PR #17 is merged at
+`26a3764837f0d157ff3de798507deee18d2217c3`. Release run `46722961726` passed
+validation but is waiting for the protected `g2a-deploy` environment approval;
+its Azure deployment has not started. The release will keep
+`Features__ReadingFastPath=false`.
 PR #15 fixed Docker startup; PR #16 added private checkpoint connectivity.
+PR #17's bounded simulation is merged; the protected release run is awaiting
+environment approval, so the agent image has not changed.
 PostgreSQL is in Central US under the approved private-network exception. The
 Blob private endpoint is `Succeeded`/`Approved`, its DNS link is `Completed`,
 Storage public access remains disabled, and `alert-engine` is processing
@@ -45,28 +52,28 @@ present; costs and AAU remain unmeasured.
 | A · Workload and telemetry | Segmentation attributes | `gate.firmware`, `reading.has_temperature`, and `engine.path` present in §B5 segmentation query | 9,752 `alert.evaluate` spans; all three attributes populated; firmware 3.7, temperature present, standard path | Done | Corrected `AppDependencies` query over 30 minutes → 9,752, 0 failed, p95 51.31 ms | Phase 2 must generate the distinct fault-path evidence safely |
 | A · Workload and telemetry | Npgsql connection-pool metric | Identify actual emitted metric and state attribute | `db.client.connection.count` with `used`/`idle`; `db.client.connection.max`; pool `alert-engine`; capacity 50 per replica, max used observed 1 | Done | `AppMetrics` over 10 minutes, grouped by name/state/replica using `Max` → live values and dimensions | Use the verified instrument and state in the anomaly query |
 | A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | Validation and deployment runs `46693559723`, `46695237501`, and `46707096563` succeeded with OIDC | Done | `gh run view 46707096563` → successful deploy at SHA `8c8ccae7950e29bcbff731a958dd79b7067b05f5` | Continue through the protected workflow |
-| B · Fault and scripts | Controlled scenario workflow | Protected OIDC dispatch, master-only, scoped to `rg-g2a-lab`; tests before Azure actions | Workflow implemented locally; no run exists yet | Partial | `.github/workflows/scenario-g2a.yml`; YAML parsed, scripts and bounded-simulation tests pass locally | Merge, then use the protected environment and verified baseline/PR inputs |
+| B · Fault and scripts | Controlled scenario workflow | Protected OIDC dispatch, master-only, scoped to `rg-g2a-lab`; tests before Azure actions | Phase 2 release run `46722961726` passed validation; deployment awaits environment approval | Partial | `gh run view 46722961726` → validation success, execute waiting | Approve the protected GitHub environment; verify live revision before enabling the simulation |
 | A · Workload and telemetry | Latest repository workflow runs (context only) | Build and deployment run for this workload | Latest G2A deployment run `46707096563` succeeded | Done | `gh run view 46707096563` → `completed`, conclusion `success` | None |
-| B · Fault and scripts | Bounded 1.15.0 fault simulation | §B6 path behind `Features__ReadingFastPath`, with bounded concurrency and disposal | Code and focused tests are implemented locally; deployed flag remains false | Partial | `BoundedFaultSimulation.cs` caps at 2 events × 4 read-only connections for 90 s; `Program.cs` gates on firmware 3.8, missing temperature, and the feature flag; `dotnet test` → 4 passed | Merge Phase 2, deploy through the protected workflow, then verify B10.2–5 after Phase 3 prerequisites exist |
+| B · Fault and scripts | Bounded 1.15.0 fault simulation | §B6 path behind `Features__ReadingFastPath`, with bounded concurrency and disposal | PR #17 merged; live app remains on the prior image until the protected release run is approved | Partial | `gh pr view 17` → merged; `gh run view 46722961726` → validation passed, execute waiting | Approve release deployment, read back version/SHA/flag, then run B10.2–5 after Phase 3 prerequisites exist |
 | B · Fault and scripts | Release tags | `alert-engine-v1.14.2` and `alert-engine-v1.15.0` | Neither local nor remote tag found | Missing | `git tag --list 'alert-engine-v*'` and `git ls-remote --tags origin 'refs/tags/alert-engine-v*'` → no matches | Establish tags as part of Phase 2 history |
-| B · Fault and scripts | Merged bounded-simulation PR | Merged PR titled “alert-engine: bounded fault simulation for firmware 3.8 readings” | PR #17 is open and unmerged | Partial | `gh pr view 17 --json state,title` → `OPEN`, expected title | Review and merge Phase 2; verify the merge SHA before creating release tags |
+| B · Fault and scripts | Merged bounded-simulation PR | Merged PR titled “alert-engine: bounded fault simulation for firmware 3.8 readings” | PR #17 merged at `26a3764837f0d157ff3de798507deee18d2217c3` | Done | `gh pr view 17 --json state,mergedAt,mergeCommit` → merged | No release tags have been created; record only verified image/source SHAs |
 | B · Fault and scripts | 1.15.0 changelog entry | Changelog entry for the bounded-simulation release | `CHANGELOG.md` entry added locally; no release tag exists | Partial | `workloads/gate-to-alert/CHANGELOG.md` documents the bounded, non-leaking simulation and defers the exact baseline SHA | Verify release history after merge; do not invent or backdate tags |
 | B · Fault and scripts | Fix branch | No fix branch prepared in advance | No matching `fix` branch among the inspected local/remote refs | Done | `git branch --all` and `git ls-remote origin 'refs/heads/*fix*'` → no matching branch | Keep absent until the incident flow requests a fix |
 | B · Fault and scripts | Incident scripts | `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`, `resume`, `teardown` | Scripts are implemented locally; not yet run against Azure. `teardown` is deliberately inventory-only and never deletes resources | Partial | `workloads/gate-to-alert/scripts/`; scope/syntax test validates 12 scripts and the local execution guard | Merge and run only through the protected G2A workflow; verify each Azure effect and the links import |
 | B · Fault and scripts | Release annotation | Documented release annotation method works | Shared helper and API contract exist; no live annotation was written during the read-only verification phase | Partial | `scripts/send-release-annotation.ps1` uses `PUT .../Annotations?api-version=2015-05-01`; Microsoft Learn confirms wire-level category `Deployment` | Verify a write/readback only in the approved Phase 2 release flow |
-| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | Not found; no firing history | Missing | Resource Graph alert-rule query and `alertsmanagementresources` query → 0 records | Implement in Phase 3 and verify rule properties and firing history |
-| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | Not found; no firing history; live pool metrics are now verified | Missing | Resource Graph alert-rule query and `alertsmanagementresources` query → 0 records; live `AppMetrics` confirms instrument/dimensions | Implement and validate in Phase 3 |
+| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | Not yet deployed; `alerts.bicep` is in the Phase 3 worktree | Partial | `az monitor scheduled-query list -g rg-g2a-lab` → no rules; Bicep template compiles locally | Merge and dispatch the protected operations workflow; add/read back the presenter email receiver |
+| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | Not yet deployed; `alerts.bicep` is in the Phase 3 worktree | Partial | `az monitor scheduled-query list -g rg-g2a-lab` → no rules; Bicep template compiles locally | Merge and dispatch the protected operations workflow; verify the query and firing history |
 | C · Alerts and health | `dyn-registry-active-connections` | Optional dynamic-threshold alert | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
 | C · Alerts and health | Health model and `health-*` alerts | Optional `hm-g2a-gate-to-alert` model and alerts | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
 | C · Alerts and health | Seeded estate | `infra/estate/expected.json`; categories/counts from §B7; every seed tagged `estate=seed`, uses `ag-g2a-estate-noop`, and avoids reserved prefixes; Wednesday minimum about 60 rules | No estate files or rules found | Missing | Current branch and design commit have no `infra/estate`; Resource Graph → 0 target resources | Build at least the Wednesday minimum in Phase 3; verify counts and tags |
-| D · Azure SRE Agent | `sre-g2a` | Agent in `rg-g2a-agent`; supported region/provider; 2,000 monthly AAU cap | Agent not found; settings unavailable | Missing | `az group show` → `ResourceGroupNotFound`; Resource Graph → 0 records | Provision only after verifying supported region, provider, and cap in current docs |
+| D · Azure SRE Agent | `sre-g2a` | Agent in `rg-g2a-agent`; supported region/provider; 2,000 monthly AAU cap | Agent not found; settings unavailable; Learn lists Central US but subscription and provider still require portal verification | Missing | `az group exists --name rg-g2a-agent` → `false`; Microsoft Learn supported-region list includes `centralus` | Obtain specific approval before creating the billable agent/group; confirm provider and AAU in portal |
 | D · Azure SRE Agent | Agent identity and RBAC | Reader on `rg-g2a-lab`, Monitoring Reader, Log Analytics Reader on `log-g2a`, and Container Apps Contributor only on `alert-engine` | Identity and assignments not found | Missing | Agent resource group absent | Apply and compare exact assignments with §B3; reject broader write scope |
-| D · Azure SRE Agent | Azure Monitor and GitHub connectors | Monitor alerts scoped to `rg-g2a-lab`; GitHub App connected to this repository | Not configured or verifiable; agent absent | Manual – verify in portal | No agent resource to inspect; connector setup is portal-oriented unless a documented GET is available | Configure and read back in portal; record actual scopes |
+| D · Azure SRE Agent | Azure Monitor and GitHub connectors | Monitor alerts scoped to `rg-g2a-lab`; GitHub App connected to this repository | Not configured or verifiable; agent absent | Manual – verify in portal | Microsoft Learn documents connector sub-resources and GET/PUT, but no live agent exists to inspect | Configure only after approved agent creation; read back connector scope and repository |
 | D · Azure SRE Agent | Teams channel / approval path | `gate-to-alert-ops (lab)` or portal approvals if Teams preview is unavailable | Not configured or verifiable; tenant preview status unknown | Manual – verify in portal | No agent resource or channel state to inspect | Verify preview availability in tenant; use portal approvals if unavailable |
-| D · Azure SRE Agent | Knowledge files | `service-map.md`, `runbook-gate-to-alert.md`, `change-policy.md` uploaded | No knowledge files in the checked-out branch | Missing | `git ls-tree -r` → no gate-to-alert knowledge files | Add and upload in Phase 3 |
+| D · Azure SRE Agent | Knowledge files | `service-map.md`, `runbook-gate-to-alert.md`, `change-policy.md` uploaded | Three non-fault-specific files are in the Phase 3 worktree; not uploaded | Partial | `workloads/gate-to-alert/ops/knowledge/` | After approved agent provisioning, upload and read back their indexed state |
 | D · Azure SRE Agent | Response plan | `gate-to-alert degraded`, Review mode; §B8.4 trigger/filter and instructions | Not configured or verifiable; agent absent | Manual – verify in portal | No agent resource to inspect; portal configuration/readback not available here | Configure and verify in portal before Wednesday |
 | D · Azure SRE Agent | Scheduled tasks | `alert estate review` and `departure readiness`, with last run results | Not configured or verifiable; agent absent | Manual – verify in portal | No agent resource to inspect | Create and read back in portal; run estate review once before demo |
-| D · Azure SRE Agent | Tool policies and boundary hook | Allow/ask/deny policies and hook blocking targets outside `rg-g2a-lab` | Not configured or verifiable; agent absent | Manual – verify in portal | No agent resource to inspect; no documented GET was established in this audit | Configure and test in portal; never rely on an unverified scope hook |
+| D · Azure SRE Agent | Tool policies and boundary hook | Allow/ask/deny policies and hook blocking targets outside `rg-g2a-lab` | Not configured or verifiable; agent absent | Manual – verify in portal | Learn documents hook GET/PUT, but the exact policy/hook payload and tenant behavior were not verified | Configure and test in portal; read back documented hooks; never rely on an unverified scope hook |
 | E · Observability Agent | Investigate action on fired alert | Optional; check availability on a fired `rg-g2a-lab` alert | No fired target alert available to inspect | Manual – verify in portal | Target resource group and alerts absent | Check in portal after an alert exists; do not make this a Wednesday dependency |
 | F · Cost | Month-to-date and last-7-day spend per resource group | Cost Management totals for both target groups | No usage records returned for the requested range; actual spend is not established (not treated as $0) | Missing | `az consumption usage list --start-date 2026-11-25 --end-date 2026-12-01` filtered to both groups → `[]` | Recheck with Cost Management after usage data is available |
 | F · Cost | Log Analytics daily-cap status | Cap usage and 80% warning state | 10 GB/day cap is configured; `Usage` query returned no billable rows and no 80% warning was found | Partial | Workspace `show` → dailyQuotaGb 10; `Usage` query over 7 days → `[]`; alert-rule query → 0 records | Verify cap usage and add/verify the 80% warning in the operations phase |
@@ -74,16 +81,15 @@ present; costs and AAU remain unmeasured.
 
 ## Demo-critical gaps
 
-The §B12 minimum for Wednesday is not met. Phase 2 PR #17 is open but not
-merged. The Docker and private Blob
-connectivity fixes are deployed, live telemetry is flowing, and §B10.1 passed
-with a full 30-minute p95 below 30 seconds. Phase 2's bounded simulation,
-scripts, and workflow are implemented locally and pass focused tests, but are
-not merged or deployed; release tags and the required merged PR are still
-absent. The minimum also requires Phase 3 SLO/anomaly alerts,
-the SRE Agent response plan, GitHub and Teams (or portal approvals), and about
-60 seeded rules with the estate review run once. The existing general lab is
-separate and was not changed.
+The §B12 minimum for Wednesday is not met. Phase 2 PR #17 is merged, but its
+protected deployment is awaiting environment approval. The Docker and private
+Blob connectivity fixes are deployed, live telemetry is flowing, and §B10.1
+passed its recorded baseline. Phase 3 alert templates and knowledge files are
+being prepared locally; none is deployed. The SRE Agent, response plan,
+connectors, presenter notification, approximately 60-rule estate, and estate
+review are still missing. Do not claim demo readiness until these have live
+readback and the B10.2–8 evidence is recorded. The existing general lab remains
+separate.
 
 ## Phase 1 repository validation
 
@@ -198,7 +204,7 @@ Azure Container Apps created its platform-managed `ME_cae-g2a_rg-g2a-lab_southce
 resource group for the environment; the workflow did not target `rg-g2a-agent`
 or any other resource group.
 
-## Phase 2 local validation (not deployed)
+## Phase 2/3 code validation (deployment pending)
 
 - `dotnet test workloads/gate-to-alert/tests/G2a.AlertEngine.Tests/...` —
   four focused tests passed for disposal, partial-open failure, two-event
@@ -206,8 +212,8 @@ or any other resource group.
 - `pwsh -File workloads/gate-to-alert/tests/Validate-ControlScripts.ps1` —
   syntax and non-destructive scope guards passed for 12 scripts; Log Analytics
   JSON result parsing was checked against table- and array-shaped responses.
-- Workflow YAML syntax parsed for `.github/workflows/deploy-g2a.yml` and
-  `.github/workflows/scenario-g2a.yml`; `git diff --check` passed.
-- No Azure writes, release annotations, release tags, or scenario run occurred
-  while authoring this change. The code is not deployed; all B10.2–5 checks
-  remain pending until the Phase 2 PR is merged and Phase 3 prerequisites exist.
+- Phase 2 workflow run `46722961726`: tests passed; the execute job waits at
+  the protected environment. No Azure write or release annotation has occurred.
+- `az bicep build --file workloads/gate-to-alert/infra/alerts.bicep` passed
+  locally. The Phase 3 template and knowledge files are not yet merged or
+  deployed. B10.2–8 remain pending.
