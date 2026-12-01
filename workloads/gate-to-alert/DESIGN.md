@@ -16,7 +16,7 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
 
 **Goal:** a small, realistic tyre-telemetry workload — the *gate-to-alert path* — plus the operations layer around it (Azure Monitor, a health model, a seeded alert estate, Azure SRE Agent, the Azure Copilot Observability Agent), so a presenter can run one incident live in about 15 minutes and reset in about 5.
 
-**Non-goals:** real device protocols, real email or SMS, Databricks, multi-region, production hardening, a polished UI.
+**Non-goals:** real device protocols, real email or SMS, Databricks, multi-region workload deployment (except the explicitly approved PostgreSQL network exception below), production hardening, a polished UI.
 
 ## B2. Names and fiction
 
@@ -30,7 +30,7 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
 | Alert engine versions | `1.14.2` (good) · `1.15.0` (fast path, leaks connections) · `1.15.1` (fix) |
 | SLO | 95 % of tyre alerts delivered ≤ 120 s after the gate read |
 | Depot time zone | America/Chicago |
-| Regions (parameters) | workload `southcentralus` (default) · SRE Agent: any supported region (*verify*) |
+| Regions (parameters) | workload `southcentralus` · PostgreSQL `centralus` via the approved private-network exception · SRE Agent: any supported region (*verify*) |
 
 ## B3. Architecture
 
@@ -45,10 +45,14 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
  Azure SRE Agent (own resource group) ── managed scope: rg-g2a-lab ── connectors: Azure Monitor alerts, GitHub, Teams
 ```
 
+**Approved PostgreSQL region exception:** the selected subscription cannot provision PostgreSQL in `southcentralus`. Keep the workload and Container Apps VNet in `southcentralus`; place PostgreSQL in `centralus` on a dedicated delegated subnet in `vnet-g2a-postgres`. Use global VNet peering and the same private DNS zone linked to both VNets. Do not enable public PostgreSQL access. The existing PostgreSQL subnet in `vnet-g2a` remains untouched.
+
 | Resource | Name | Setting |
 |---|---|---|
 | Resource group (workload) | `rg-g2a-lab` | — |
 | Resource group (agent) | `rg-g2a-agent` | — |
+| Workload virtual network | `vnet-g2a` | `southcentralus` · `10.42.0.0/16` · Container Apps subnet `10.42.0.0/23` |
+| PostgreSQL virtual network | `vnet-g2a-postgres` | `centralus` · `10.43.0.0/16` · delegated PostgreSQL subnet `10.43.0.0/28` · globally peered to `vnet-g2a` |
 | Log Analytics workspace | `log-g2a` | PerGB2018 · 30-day retention · daily cap 10 GB with an 80 % warning |
 | Application Insights | `appi-g2a` | workspace-based |
 | Event Hubs namespace | `evhns-g2a-{suffix}` | Standard, 1 TU · hub `gate-readings` (4 partitions, 1-day retention) · consumer group `alert-engine` |
@@ -59,7 +63,7 @@ Target design for the `g2a` workload in this repository (`workloads/gate-to-aler
 | Container App | `notifier` | min 1 / max 2 · internal ingress |
 | Container App | `fleet-portal` | 1 replica · external ingress |
 | Container App | `gate-sim` | 1 replica · no ingress |
-| PostgreSQL flexible server | `psql-g2a-{suffix}` | Burstable B2s · current supported major version (*verify*) · Microsoft Entra authentication only · database `fleetregistry` |
+| PostgreSQL flexible server | `psql-g2a-{suffix}` | `centralus` · Burstable B2s · current supported major version (*verify*) · Microsoft Entra authentication only · private access only · database `fleetregistry` |
 | Action group | `ag-g2a-oncall` | email to the presenter |
 | Action group | `ag-g2a-estate-noop` | no receivers — used by every seeded rule |
 | Health model | `hm-g2a-gate-to-alert` | Azure Monitor health model (*verify* resource type and API version) |
@@ -315,7 +319,7 @@ link to the evidence.
 
 ## B10. Acceptance checks
 
-1. Baseline for 30 minutes: p95 gate-to-alert < 30 s; no fired `slo-*` or `anomaly-*` alerts.
+1. Baseline for 30 minutes: p95 gate-to-alert < 30 s; no fired `slo-*` or `anomaly-*` alerts. Confirm PostgreSQL private DNS resolution and connectivity from Container Apps over the peering; public network access remains disabled.
 2. After inject: anomaly alert ≤ 8 min; SLO alert ≤ 15 min; SRE Agent thread created automatically from an alert.
 3. The agent's summary names firmware 3.8, release 1.15.0 (or its PR) and the file and line of the missing dispose.
 4. Approving the rollback brings p95 below 120 s within 5 minutes.
@@ -339,7 +343,7 @@ link to the evidence.
 
 | Phase | Build | Accept |
 |---|---|---|
-| 1 · Workload and telemetry | Terraform for `rg-g2a-lab`; the four services; registry seed; baseline traffic; GitHub Actions build, push and deploy with OIDC | B10.1 |
+| 1 · Workload and telemetry | Bicep for `rg-g2a-lab` and the approved private PostgreSQL region exception; the four services; registry seed; baseline traffic; GitHub Actions build, push and deploy with OIDC | B10.1 |
 | 2 · Fault and scripts | fast-path code, flag, PR history and tags; `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links` | B10.2 (alerts), B10.4–5 |
 | 3 · Operations layer | SLO, anomaly, dynamic-threshold and health alerts; health model; seeded estate and `expected.json`; SRE Agent resource, identity, roles, connectors, knowledge, response plan, scheduled tasks, tool policies, cap; `SETUP-CHECKLIST.md` | B10.2–8 |
 | 4 · Optional | Observability Agent resource | — |
@@ -347,6 +351,8 @@ link to the evidence.
 **Minimum for Wednesday 2 December** (if time is short): phases 1 and 2; from phase 3 the SLO and anomaly alerts, the SRE Agent with its response plan, GitHub and Teams (or portal approvals), and about 60 seeded rules with the estate review run once before the session. The health model and the dynamic-threshold rule can follow; the guided page has fallbacks for both.
 
 ## B14. `lab-links.json` (written by `export-links.ps1`, imported by the guided page)
+
+The `region` field below is the workload region (`southcentralus`); PostgreSQL is in `centralus`.
 
 ```json
 {

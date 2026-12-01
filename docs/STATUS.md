@@ -3,38 +3,41 @@
 Azure audit date: 2026-12-01. Scope: the selected subscription and only
 `rg-g2a-lab` and `rg-g2a-agent`. The selected subscription is enabled.
 `rg-g2a-lab` was created in `southcentralus` after explicit approval. The
-approved deployment created 13 base resources, but failed before apps or the
-database were deployed. `rg-g2a-agent` remains absent. No live telemetry,
-alerts, agent settings, cost, or AAU values were measured.
+latest approved deployment created the Container Apps environment and other
+base resources, but PostgreSQL provisioning failed because the subscription is
+restricted from provisioning PostgreSQL in `southcentralus`. Fifteen resources
+are present; no apps or database were deployed. `rg-g2a-agent` remains absent.
+No live telemetry, alerts, agent settings, cost, or AAU values were measured.
 
 The repository has Phase 1 workload code, an isolated Bicep template, a
 guarded registry-seed script, and an OIDC deployment workflow. The deployment
-workflow authenticated with OIDC but failed during base provisioning; a subnet
-delegation fix is under review. §B10.1 acceptance remains pending successful
-deployment.
+workflow authenticated with OIDC and deployed the base resources except
+PostgreSQL. The Container Apps subnet delegation fix is deployed. §B10.1
+acceptance remains pending a resolution for the subscription's PostgreSQL
+regional restriction and successful workload deployment.
 
 | Area | Item | Expected | Found | Status | Evidence (command or query + key result) | Next action |
 |---|---|---|---|---|---|---|
-| A · Workload and telemetry | `rg-g2a-lab` | Workload resource group | Exists in `southcentralus`; 13 base resources partially deployed | Partial | `az resource list --resource-group rg-g2a-lab` → 13 resources after failed deployment run 46659164816 | Resolve subnet/provider prerequisites; rerun through the gated workflow |
+| A · Workload and telemetry | `rg-g2a-lab` | Workload resource group | Exists in `southcentralus`; 15 resources present after partial deployment | Partial | `az resource list --resource-group rg-g2a-lab` → 15; run `46662536768` created base resources but failed on PostgreSQL regional eligibility | Resolve the PostgreSQL regional restriction before retrying the gated workflow |
 | A · Workload and telemetry | `rg-g2a-agent` | Agent resource group | Not found in selected subscription | Missing | `az group show --name rg-g2a-agent ...` → `ResourceGroupNotFound`; scoped `az graph query` → 0 records | Verify supported agent region and obtain separate approval before Phase 3 |
-| A · Workload and telemetry | `vnet-g2a` subnets | Container Apps `/23`; PostgreSQL delegated `/28` | `/23` subnet exists but has no `Microsoft.App/environments` delegation; PostgreSQL `/28` subnet is present | Drift | `az network vnet subnet show --resource-group rg-g2a-lab --vnet-name vnet-g2a --name snet-g2a-containerapps` → `/23`, no delegations; deployment error `ManagedEnvironmentSubnetDelegationError` | Add required delegation in the reviewed Bicep fix and redeploy |
+| A · Workload and telemetry | Workload and PostgreSQL VNets | South Central workload `/23`; Central US PostgreSQL delegated `/28`; global peering and private DNS links | Workload `/23` is delegated to `Microsoft.App/environments`; new PostgreSQL VNet, peering, and DNS link are approved but not deployed; old workload-VNet PostgreSQL subnet remains untouched | Partial | `az network vnet subnet show ... snet-g2a-containerapps` → `10.42.0.0/23`, delegation present; deployment has no `vnet-g2a-postgres` yet | Deploy Bicep changes via the gated workflow; verify reciprocal peering, DNS link state, and private connectivity |
 | A · Workload and telemetry | `log-g2a` | PerGB2018, 30-day retention, 10 GB/day cap, 80% warning | Workspace exists from partial deployment; live settings and 80% warning not read back | Partial | `az resource list --resource-group rg-g2a-lab` → `log-g2a`; no settings audit yet | Read back settings after deployment resumes; add/verify the 80% warning in the operations phase |
 | A · Workload and telemetry | `appi-g2a` | Workspace-based Application Insights | Component exists from partial deployment; workspace association not read back | Partial | `az resource list --resource-group rg-g2a-lab` → `appi-g2a`; no component GET audit yet | Read back workspace association after deployment resumes |
 | A · Workload and telemetry | Event Hubs | Standard, 1 TU; `gate-readings`, 4 partitions, 1-day retention; `alert-engine` consumer group | Namespace exists from partial deployment; hub/consumer group and SKU/capacity not read back | Partial | `az resource list --resource-group rg-g2a-lab` → `evhns-g2a-27uz2bphha4ry`; no namespace property audit yet | Read back namespace, hub, consumer group, SKU, capacity, partitions, and retention |
 | A · Workload and telemetry | Storage checkpoints | Storage account and `checkpoints` container | Storage account exists from partial deployment; container and role not read back | Partial | `az resource list --resource-group rg-g2a-lab` → `stg2a27uz2bphha4ry`; no data-plane or role audit yet | Read back container and scoped blob role |
 | A · Workload and telemetry | ACR | Basic registry | Registry exists from partial deployment; SKU and assignments not read back | Partial | `az resource list --resource-group rg-g2a-lab` → `acrg2a27uz2bphha4ry`; no registry property audit yet | Read back SKU and `AcrPull` / `AcrPush` assignments |
-| A · Workload and telemetry | `cae-g2a` | Consumption environment logging to `log-g2a` | Environment creation failed; Bicep now adds the required workload-profile subnet delegation | Partial | Deployment operation `g2a-base-46659164816-1` → `ManagedEnvironmentSubnetDelegationError`; Microsoft Learn confirms `/27+` and `Microsoft.App/environments` for workload-profile environments | Merge the reviewed template fix, then rerun the gated workflow after provider registration |
-| A · Workload and telemetry | `alert-engine` | Single revision; fixed min=max=2; no ingress; running expected image and settings | .NET worker and Bicep app definition exist; fast-path flag is false; app/image not deployed | Partial | `az resource list --resource-group rg-g2a-lab` → no Container Apps resources | Deploy and verify revision, replicas, image, app version, SHA, and feature flag |
+| A · Workload and telemetry | `cae-g2a` | Consumption environment logging to `log-g2a` | Environment exists and is `Succeeded` in `southcentralus`; live log-workspace settings not fully read back | Partial | `az containerapp env show --name cae-g2a --resource-group rg-g2a-lab` → `provisioningState: Succeeded`; deployment operation in run `46662536768` → succeeded | Read back environment logging configuration after PostgreSQL deployment is unblocked |
+| A · Workload and telemetry | `alert-engine` | Single revision; fixed min=max=2; no ingress; running expected image and settings | .NET worker and Bicep app definition exist; fast-path flag is false; app/image not deployed | Partial | `az containerapp list --resource-group rg-g2a-lab` → no apps; only the environment is deployed | Deploy and verify revision, replicas, image, app version, SHA, and feature flag |
 | A · Workload and telemetry | `notifier` | Internal ingress; min 1/max 2 | .NET API and internal-ingress Bicep definition exist; not deployed | Partial | `src/G2a.Notifier/Program.cs`, `main.bicep`; .NET build succeeds | Deploy and verify ingress and database column grants |
 | A · Workload and telemetry | `fleet-portal` | External ingress; one replica | .NET API/static page and external-ingress Bicep definition exist; not deployed | Partial | `src/G2a.FleetPortal/`, `main.bicep`; .NET build succeeds | Deploy and verify URL and health endpoint |
 | A · Workload and telemetry | `gate-sim` | One replica; no ingress; 03:00–03:20 UTC nightly burst | Event Hubs producer and Bicep app definition exist; startup waits for seeded registry; nightly burst defaults to 3× traffic; not deployed | Partial | `src/G2a.GateSim/Program.cs`, `main.bicep`; .NET build succeeds | Seed database, then verify baseline traffic and burst resolution |
-| A · Workload and telemetry | PostgreSQL and `fleetregistry` | Burstable B2s; Entra-only; 24 depots, 120 gates, 6,000 vehicles | Private B2s Entra-only server and seed job defined; server not deployed because provider is unregistered | Partial | Deployment operation `g2a-base-46659164816-1` → `MissingSubscriptionRegistration` for `Microsoft.DBforPostgreSQL`; `az provider show` → `NotRegistered` | Obtain separate approval for subscription-scoped provider registration, then rerun the gated workflow |
+| A · Workload and telemetry | PostgreSQL and `fleetregistry` | Burstable B2s; Entra-only; 24 depots, 120 gates, 6,000 vehicles | Server and database are not deployed; provider is registered, but this subscription cannot provision PostgreSQL in `southcentralus` | Partial | Run `46662536768`, ARM operation for `psql-g2a-*` → `ParameterOutOfRange`, supported versions `[]`; `az postgres flexible-server list-skus --location southcentralus` → no editions/versions and a subscription-region restriction | Implement the user-approved Central US VNet, global peering, and private DNS change; deploy via the gated workflow and verify private connectivity |
 | A · Workload and telemetry | Four app identities and roles | The four §B3 user-assigned identities; only the listed least-privilege app roles; AcrPull | Four workload identities exist; the deployment principal has Contributor and Role Based Access Control Administrator at `rg-g2a-lab`. App-role assignments are not fully read back. `id-g2a-bootstrap` has no Azure RBAC role | Partial | `az resource list` → four app identities; `az role assignment list` → deployment roles scoped only to `/resourceGroups/rg-g2a-lab` | Read back every app role assignment and compare exact scope/role with §B3 |
 | A · Workload and telemetry | SLI telemetry, last 30 minutes | Run §B5 SLI query; report row count and current p95 | Not measurable; `appi-g2a` and `log-g2a` exist but no apps are deployed to emit telemetry | Missing | `az resource list` → workspace and component exist; no application telemetry | Run after apps deploy and at least 30 minutes of traffic |
 | A · Workload and telemetry | Segmentation attributes | `gate.firmware`, `reading.has_temperature`, and `engine.path` present in §B5 segmentation query | Source adds these span attributes; no `AppRequests` data is deployed | Partial | `src/G2a.AlertEngine/Program.cs`; .NET build succeeds; no workspace to query | Verify all three in the deployed segmentation query |
 | A · Workload and telemetry | Npgsql connection-pool metric | Identify actual emitted metric and state attribute | Instrument names verified from Npgsql docs/source; Azure `AppMetrics` export not measurable | Partial | `docs/VERIFIED.md`; no engine or `AppMetrics` data | Verify live metric name and attributes before configuring anomaly rule |
-| A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | Build-only run succeeded; OIDC sign-in succeeded; base deployment failed on missing provider registration and ACA subnet delegation | Partial | Workflow runs `46618763510` (build-only success), `46624344205` (initial OIDC subject mismatch), and `46659164816` (base deployment failed) | After the subnet fix is merged and provider registration approved, retry deployment |
-| A · Workload and telemetry | Latest repository workflow runs (context only) | Build and deployment run for this workload | Latest general lab deployment succeeded 2026-11-30 08:37 UTC; latest G2A deployment failed as detailed above | Partial | `gh run list --limit 5`; G2A deployment run `46659164816` | Do not treat the existing lab run as evidence for G2A |
+| A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | OIDC sign-in and validation succeeded; latest base deployment failed only at PostgreSQL provisioning | Partial | Runs `46618763510` (build-only), `46624344205` (initial OIDC mismatch), `46659164816` (provider/subnet failures), `46662536768` (PostgreSQL regional restriction) | Resolve region eligibility before the next deployment run |
+| A · Workload and telemetry | Latest repository workflow runs (context only) | Build and deployment run for this workload | Latest general lab deployment succeeded 2026-11-30 08:37 UTC; latest G2A deployment failed as detailed above | Partial | `gh run list --limit 5`; G2A deployment run `46662536768` | Do not treat the existing lab run as evidence for G2A |
 | B · Fault and scripts | Fast path and intentional 1.15.0 connection leak | Match §B6 code exactly; guarded by `Features__ReadingFastPath` | Phase 1 has only the standard path; Bicep sets the flag false. The intentional leak is not implemented | Missing | `src/G2a.AlertEngine/Program.cs`, `main.bicep`; Phase 1 build passes | Implement and test the fault only in Phase 2 |
 | B · Fault and scripts | Release tags | `alert-engine-v1.14.2` and `alert-engine-v1.15.0` | Neither local nor remote tag found | Missing | `git tag --list 'alert-engine-v*'` and `git ls-remote --tags origin 'refs/tags/alert-engine-v*'` → no matches | Establish tags as part of Phase 2 history |
 | B · Fault and scripts | Merged fast-path PR | Merged PR titled “alert-engine: fast path for gate readings without temperature (firmware 3.8)” | No matching PR found | Missing | `gh pr list --state all --search ...` → `[]` | Create the requested history as part of Phase 2 |
@@ -62,8 +65,8 @@ deployment.
 
 ## Demo-critical gaps
 
-The §B12 minimum for Wednesday is not met. Some Phase 1 base resources exist,
-but the Container Apps environment, PostgreSQL, apps, and seed are not deployed;
+The §B12 minimum for Wednesday is not met. Some Phase 1 base resources exist, including the Container Apps environment, but
+PostgreSQL, apps, and seed are not deployed;
 §B10.1 cannot pass without live telemetry. Phase 2 scripts and the intentional
 fast-path fault are still missing. The minimum also requires Phase 3
 SLO/anomaly alerts, the SRE Agent response plan, GitHub and Teams (or portal
@@ -84,10 +87,11 @@ existing general lab is separate and was not changed.
   targeted.
 - §B10.1 is **not run**: the workload app and database are not deployed.
   Baseline duration, p95, and alert state remain unmeasured.
-- The approved workflow run `46659164816` failed during base deployment. Azure
-  OIDC sign-in succeeded; ARM reported `MissingSubscriptionRegistration` for
-  `Microsoft.DBforPostgreSQL` and `ManagedEnvironmentSubnetDelegationError` for
-  the Container Apps subnet. Thirteen base resources were created in
+- The approved workflow run `46662536768` failed during base deployment.
+  Azure OIDC sign-in and validation succeeded; the Container Apps environment
+  and subnet delegation succeeded. ARM failed PostgreSQL server provisioning
+  with `ParameterOutOfRange` and an empty supported-version list for the
+  subscription in `southcentralus`. Fifteen resources are present in
   `rg-g2a-lab`; no app or PostgreSQL server was created.
 
 ## Risks for Wednesday
@@ -112,18 +116,24 @@ existing general lab is separate and was not changed.
 - Approved `az group create --name rg-g2a-lab --location southcentralus ...` →
   `provisioningState: Succeeded`; subsequent `az group show` confirms the group.
 - `az group show --name rg-g2a-agent ...` → `ResourceGroupNotFound`.
-- `az resource list --resource-group rg-g2a-lab` → 13 base resources after
-  deployment run `46659164816` partially failed.
+- `az resource list --resource-group rg-g2a-lab` → 15 resources after run
+  `46662536768`; `cae-g2a` is `Succeeded`.
 - `az provider show --namespace Microsoft.DBforPostgreSQL` →
-  `registrationState: NotRegistered`.
-- `az network vnet subnet show ... snet-g2a-containerapps` → `/23`, no
-  delegation; ARM requires `Microsoft.App/environments` for the default
-  workload-profiles environment.
+  `registrationState: Registered`.
+- `az network vnet subnet show ... snet-g2a-containerapps` → `/23`, delegated
+  to `Microsoft.App/environments`; `cae-g2a` deployment succeeded.
+- `az postgres flexible-server list-skus --location southcentralus` → empty
+  `supportedServerVersions` and a subscription restriction. `centralus`,
+  `northcentralus`, and `westus3` returned PostgreSQL 16 and `Standard_B2s` as
+  supported. The user approved using Central US with a dedicated private VNet,
+  global peering, and private DNS links; this change is not yet deployed.
 - `git tag` / `git ls-remote` → no `alert-engine-v*` tags; exact-title PR search →
   no matching merged PR.
-- `gh run view 46659164816` → deployment failed in base-resource creation;
-  Azure provider registration and Container Apps subnet delegation are the
-  outstanding prerequisites.
+- `gh run view 46662536768` → deployment failed only at PostgreSQL server
+  provisioning after OIDC validation and successful base resource creation;
+  region eligibility is the outstanding deployment blocker.
 
-Only resources in the approved `rg-g2a-lab` resource group were deployed. The
-workflow did not target `rg-g2a-agent` or any other resource group.
+The workflow directly targeted only the approved `rg-g2a-lab` resource group.
+Azure Container Apps created its platform-managed `ME_cae-g2a_rg-g2a-lab_southcentralus`
+resource group for the environment; the workflow did not target `rg-g2a-agent`
+or any other resource group.

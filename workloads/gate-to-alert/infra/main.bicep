@@ -3,6 +3,9 @@ targetScope = 'resourceGroup'
 @description('Azure region for the gate-to-alert workload.')
 param location string = 'southcentralus'
 
+@description('Azure region for PostgreSQL, separate from the workload because of subscription regional eligibility.')
+param postgresLocation string = 'centralus'
+
 @description('Unique image tag already pushed to the G2A container registry.')
 param imageTag string = 'bootstrap'
 
@@ -113,13 +116,42 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   }
 }
 
+resource postgresVnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
+  name: 'vnet-g2a-postgres'
+  location: postgresLocation
+  tags: tags
+  properties: {
+    addressSpace: {
+      addressPrefixes: [
+        '10.43.0.0/16'
+      ]
+    }
+    subnets: [
+      {
+        name: 'snet-g2a-postgres'
+        properties: {
+          addressPrefix: '10.43.0.0/28'
+          delegations: [
+            {
+              name: 'postgres-flexible-server'
+              properties: {
+                serviceName: 'Microsoft.DBforPostgreSQL/flexibleServers'
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
+
 resource appSubnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' existing = {
   parent: vnet
   name: 'snet-g2a-containerapps'
 }
 
 resource postgresSubnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' existing = {
-  parent: vnet
+  parent: postgresVnet
   name: 'snet-g2a-postgres'
 }
 
@@ -136,6 +168,46 @@ resource postgresDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@
   properties: {
     registrationEnabled: false
     virtualNetwork: {
+      id: vnet.id
+    }
+  }
+}
+
+resource postgresDnsLinkForPostgresVnet 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2020-06-01' = {
+  parent: postgresDns
+  name: 'vnet-g2a-postgres'
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: {
+      id: postgresVnet.id
+    }
+  }
+}
+
+resource appToPostgresPeering 'Microsoft.Network/virtualNetworks/virtualNetworkPeerings@2024-05-01' = {
+  parent: vnet
+  name: 'g2a-app-to-postgres'
+  properties: {
+    allowVirtualNetworkAccess: true
+    allowForwardedTraffic: false
+    allowGatewayTransit: false
+    useRemoteGateways: false
+    remoteVirtualNetwork: {
+      id: postgresVnet.id
+    }
+  }
+}
+
+resource postgresToAppPeering 'Microsoft.Network/virtualNetworks/virtualNetworkPeerings@2024-05-01' = {
+  parent: postgresVnet
+  name: 'g2a-postgres-to-app'
+  properties: {
+    allowVirtualNetworkAccess: true
+    allowForwardedTraffic: false
+    allowGatewayTransit: false
+    useRemoteGateways: false
+    remoteVirtualNetwork: {
       id: vnet.id
     }
   }
@@ -249,7 +321,7 @@ resource bootstrapIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@202
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: postgresName
-  location: location
+  location: postgresLocation
   tags: tags
   sku: {
     name: 'Standard_B2s'
@@ -280,6 +352,11 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
       autoGrow: 'Disabled'
     }
   }
+  dependsOn: [
+    postgresDnsLinkForPostgresVnet
+    appToPostgresPeering
+    postgresToAppPeering
+  ]
 }
 
 resource postgresAdministrator 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2024-08-01' = if (deployApps) {
