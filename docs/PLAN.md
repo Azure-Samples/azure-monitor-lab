@@ -1,11 +1,11 @@
 # Gate-to-alert Phase 2 plan
 
-This is the proposed implementation order for the Wednesday minimum in §B12.
-Nothing in this plan authorizes an Azure write; Phase 3 implementation and any
-deployment require separate approval. The Phase 1 audit found neither target
-resource group in the selected subscription and no workload implementation.
-Creating the two exact resource groups and workload resources is therefore a
-deployment decision, not an already-existing environment to modify.
+This plan tracks the implementation order for the Wednesday minimum in §B12.
+The user has approved proceeding through the remaining work. The initial Phase
+1 deployment succeeded, but its acceptance check failed: all four app images
+exit because the shared Dockerfile did not preserve `APP_DLL` as a runtime
+environment variable. Fix and redeploy Phase 1, then measure B10.1 before
+starting Phase 2.
 
 ## Repository and deployment boundaries
 
@@ -25,10 +25,10 @@ deployment decision, not an already-existing environment to modify.
 - Update root `docs/STATUS.md` and `docs/VERIFIED.md` with measured evidence after
   each accepted phase. Verify every resource schema/API version, metric/table
   name, and Azure command against current Microsoft Learn docs before use.
-- Because both resource groups are absent, add a copy-paste checklist step for
-  the user to create exactly `rg-g2a-lab` and `rg-g2a-agent` after separate
-  approval. Then scope the OIDC deploy identity to those groups only; do not
-  give it subscription-wide deployment rights merely to create the groups.
+- `rg-g2a-lab` exists and contains the initial workload deployment;
+  `rg-g2a-agent` remains absent. Keep the existing deployment identity scoped
+  to `rg-g2a-lab`; create the agent group only through an approved, scoped
+  Phase 3 deployment path.
 - The user explicitly approved one narrow networking exception: Azure may
   create the Container Apps service-managed `ME_*` resource group required by
   the custom-VNet environment. This is platform-managed infrastructure, not an
@@ -46,31 +46,23 @@ deployment decision, not an already-existing environment to modify.
 
 ## Priority 1 — §B12 Phase 1: workload and telemetry
 
-**Files:** Add `workloads/gate-to-alert/infra/main.bicep` and isolated Bicep
-modules/parameters; .NET 10 projects and tests under
-`workloads/gate-to-alert/src/` and `workloads/gate-to-alert/tests/`; container
-build definitions; `workloads/gate-to-alert/scripts/seed-registry.ps1`; a
-dedicated OIDC build/push/deploy workflow; and any directly related workload
-README/setup notes. Do not edit the existing lab's IaC or deployment workflow.
+**Files:** Fix `workloads/gate-to-alert/docker/Dockerfile` so `APP_DLL` is
+available in the runtime image, add container builds to the validation job in
+`.github/workflows/deploy-g2a.yml`, and update Phase 1 evidence. Infrastructure,
+.NET projects, seed job and OIDC deployment workflow are already deployed. Do
+not edit the existing lab's IaC or deployment workflow.
 
-**Azure resources:** Only the two exact `g2a` resource groups; the workspace,
-workspace-based Application Insights, Event Hubs, checkpoint storage, Basic ACR,
-Container Apps environment/apps, PostgreSQL flexible server and database, four
-app identities, and the per-app least-privilege roles from §B3. Per the approved
-network choice, add a workload VNet, separate subnets for Container Apps and
-PostgreSQL, and private DNS for the database. The user approved the single
-exception for the Azure-managed `ME_*` resource group that Container Apps
-creates for VNet infrastructure. The user also approved the isolated
-`id-g2a-bootstrap` PostgreSQL Entra administrator for the registry seed job;
-it has no Azure RBAC assignments and is not attached to runtime apps. Bicep
-must otherwise target only these resources and include no unrelated
-existing-lab references.
+**Azure resources:** Redeploy the app images and revisions only in
+`rg-g2a-lab`. Existing readbacks confirm the workspace, Application Insights,
+Event Hubs, checkpoint storage, Basic ACR, Container Apps environment, apps,
+PostgreSQL, private network, and runtime identity scopes. Preserve the approved
+Central US PostgreSQL exception and the existing Container Apps-managed
+`ME_*` group; do not modify unrelated resources.
 
-**Risk to the existing lab:** Low if deployment is isolated by resource group,
-names, Bicep entry point, OIDC scope, and script guards. Main risks are new
-resource cost, regional availability/quota, VNet/subnet sizing, the retained
-database-admin identity, and accidental scope expansion. Validate the Bicep
-deployment what-if and identity grants before any apply.
+**Risk to the existing lab:** Low: rebuild the same five images and redeploy
+through the isolated G2A workflow. The new validation job builds images without
+pushing; actual deployment remains limited to the approved resource group and
+workflow gate.
 
 **Rollback:** Restore the last known app image/configuration, stop gate-sim
 traffic, and leave the created Azure resources intact. Do not delete resources
@@ -188,9 +180,10 @@ alert in the portal; do not make this optional feature a demo dependency.
 - **Phase 2 acceptance dependency:** B10.2 and B10.4 require Phase 3 alert and
   agent configuration. Keep those checks pending after Phase 2 and complete
   them after Phase 3; do not add Phase 3 resources early or report a false pass.
-- **Subscription/scope:** Because both resource groups were absent, confirm the
-  selected subscription and the exact two-resource-group scope immediately
-  before any deployment approval. The only approved exception is the
+- **Subscription/scope:** `rg-g2a-lab` exists and `rg-g2a-agent` is still
+  absent. Confirm the selected subscription and exact resource-group scope
+  immediately before each deployment. The only approved resource-group
+  exception is the
   Azure-created Container Apps `ME_*` service-managed resource group; it is not
   a direct deployment target and must not be modified or deleted.
 - **Manual tasks:** Preview availability and portal-only configuration must be
