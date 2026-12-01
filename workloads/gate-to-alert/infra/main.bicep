@@ -112,6 +112,12 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
           ]
         }
       }
+      {
+        name: 'snet-g2a-private-endpoints'
+        properties: {
+          addressPrefix: '10.42.2.32/27'
+        }
+      }
     ]
   }
 }
@@ -155,6 +161,11 @@ resource postgresSubnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' e
   name: 'snet-g2a-postgres'
 }
 
+resource privateEndpointSubnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' existing = {
+  parent: vnet
+  name: 'snet-g2a-private-endpoints'
+}
+
 resource postgresDns 'Microsoft.Network/privateDnsZones@2020-06-01' = {
   name: 'g2a.postgres.database.azure.com'
   location: 'global'
@@ -181,6 +192,24 @@ resource postgresDnsLinkForPostgresVnet 'Microsoft.Network/privateDnsZones/virtu
     registrationEnabled: false
     virtualNetwork: {
       id: postgresVnet.id
+    }
+  }
+}
+
+resource storageBlobDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' = {
+  name: 'privatelink.blob.${environment().suffixes.storage}'
+  location: 'global'
+  tags: tags
+}
+
+resource storageBlobDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2020-06-01' = {
+  parent: storageBlobDnsZone
+  name: 'vnet-g2a'
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: {
+      id: vnet.id
     }
   }
 }
@@ -259,7 +288,7 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2024-01-01' = {
     allowSharedKeyAccess: false
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
-    publicNetworkAccess: 'Enabled'
+    publicNetworkAccess: 'Disabled'
   }
 }
 
@@ -274,6 +303,46 @@ resource checkpointContainer 'Microsoft.Storage/storageAccounts/blobServices/con
   properties: {
     publicAccess: 'None'
   }
+}
+
+resource storageBlobPrivateEndpoint 'Microsoft.Network/privateEndpoints@2024-05-01' = {
+  name: 'pe-g2a-checkpoints'
+  location: location
+  tags: tags
+  properties: {
+    subnet: {
+      id: privateEndpointSubnet.id
+    }
+    privateLinkServiceConnections: [
+      {
+        name: 'storageBlob'
+        properties: {
+          privateLinkServiceId: storageAccount.id
+          groupIds: [
+            'blob'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource storageBlobPrivateDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2024-05-01' = {
+  parent: storageBlobPrivateEndpoint
+  name: 'default'
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'blob'
+        properties: {
+          privateDnsZoneId: storageBlobDnsZone.id
+        }
+      }
+    ]
+  }
+  dependsOn: [
+    storageBlobDnsLink
+  ]
 }
 
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
