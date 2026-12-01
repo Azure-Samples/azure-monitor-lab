@@ -1,0 +1,119 @@
+name: Deploy gate-to-alert health model
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-g2a-health-model.yml'
+      - 'workloads/gate-to-alert/infra/health-model.bicep'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the partial health model after reviewing the plan
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-g2a-health-model
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install pinned Bicep compiler
+        run: az bicep install --version v0.49.2
+      - name: Compile health model
+        run: az bicep build --file workloads/gate-to-alert/infra/health-model.bicep --outfile "$RUNNER_TEMP/g2a-health-model.json"
+
+  plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: g2a-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_SUBSCRIPTION_ID: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      AZURE_CORE_OUTPUT: none
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install pinned Bicep compiler
+        run: az bicep install --version v0.49.2
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.G2A_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.G2A_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      - name: Check scope and existing model
+        shell: bash
+        run: |
+          test "$(az account show --query id -o tsv)" = "$AZURE_SUBSCRIPTION_ID"
+          test "$(az resource show --resource-group rg-g2a-lab \
+            --resource-type Microsoft.CloudHealth/healthmodels \
+            --name hm-g2a-gate-to-alert --api-version 2026-11-01 \
+            --query location -o tsv)" = "centralus"
+      - name: Validate and show deployment plan
+        shell: bash
+        run: |
+          az deployment group validate --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/health-model.bicep \
+            --parameters location=centralus --only-show-errors
+          az deployment group what-if --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/health-model.bicep \
+            --parameters location=centralus --mode Incremental --only-show-errors -o json
+      - name: Clear Azure session
+        if: always()
+        run: az account clear
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/master'
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: g2a-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_SUBSCRIPTION_ID: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      AZURE_CORE_OUTPUT: none
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install pinned Bicep compiler
+        run: az bicep install --version v0.49.2
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.G2A_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.G2A_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      - name: Recheck scope and existing model
+        shell: bash
+        run: |
+          test "$(az account show --query id -o tsv)" = "$AZURE_SUBSCRIPTION_ID"
+          test "$(az resource show --resource-group rg-g2a-lab \
+            --resource-type Microsoft.CloudHealth/healthmodels \
+            --name hm-g2a-gate-to-alert --api-version 2026-11-01 \
+            --query location -o tsv)" = "centralus"
+      - name: Deploy partial health model
+        shell: bash
+        run: |
+          az deployment group create --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/health-model.bicep \
+            --parameters location=centralus --mode Incremental --only-show-errors
+      - name: Clear Azure session
+        if: always()
+        run: az account clear
