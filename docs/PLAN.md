@@ -106,10 +106,16 @@ no unbounded load, connection leak, or resource deletion is permitted.
 the fast-path flag, restore firmware share to zero and departure wave to one,
 and verify recovery. Retain all Azure resources.
 
+**Current state:** PR #17 merged to `master` at `26a3764837f0d157ff3de798507deee18d2217c3`.
+Protected release workflow run `46722961726` passed validation and is waiting
+for the `g2a-deploy` environment approval; the Azure deployment has not started.
+Do not enable the bounded simulation during this initial release.
+
 **Local validation:** Four bounded-simulation tests pass; the PowerShell
-scope/syntax test passes for 12 scripts; both G2A workflow files parse as YAML.
-No Azure writes or release annotations have been performed. Changes remain
-unmerged and undeployed; no tags or merged PR exist yet.
+scope/syntax test passes for 12 scripts; the Phase 2 protected workflow passed
+its validation job, and the Phase 3 alert template compiles locally. The
+`alert-engine` release annotation, release tags, and B10.2–5 checks remain
+pending until deployment and Phase 3 prerequisites are complete.
 
 **Acceptance:** Run the §B10.5 reset test after Phase 1 supplies baseline
 telemetry. §B10.2 and §B10.4 are end-to-end checks that require the SLO/anomaly

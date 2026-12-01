@@ -16,12 +16,12 @@ specific subscription, resource groups, region, and deployment.
 - [x] Create only `rg-g2a-lab` in the workload region, after approval. It has
   been created in `southcentralus`.
 
-- [ ] Before Phase 3, verify a supported SRE Agent region and obtain separate
-  approval before creating `rg-g2a-agent`.
-
-  ```powershell
-  az group create --name rg-g2a-agent --location <verified-agent-region> --subscription <approved-subscription-id>
-  ```
+- [ ] Before Phase 3, confirm subscription availability and model-provider
+  choices in the SRE Agent portal. Microsoft Learn lists `centralus` as
+  supported, but subscription registration is tenant-specific. Obtain explicit
+  approval before creating the billable `sre-g2a` agent or its managed identity.
+  Create `rg-g2a-agent` in the portal only after that approval; do not use a
+  direct `az group create`.
 
 - [ ] Configure the `g2a-deploy` GitHub environment with a required reviewer.
 - [ ] Configure an Entra application/service principal with a federated
@@ -64,6 +64,62 @@ specific subscription, resource groups, region, and deployment.
 
 ## Portal-only configuration
 
-No portal-only Phase 1 configuration is identified. Phase 3 connectors,
-response plans, scheduled tasks, tool policies, and hooks must be added here
-with explicit setup and readback steps if no documented GET/API is verified.
+No portal-only Phase 1 configuration is identified.
+
+### Phase 2 release gate
+
+- [ ] Review and approve the protected `g2a-deploy` environment for workflow
+  run `46722961726` before it can update `alert-engine`. The run builds the
+  merged 1.15.0 image with `Features__ReadingFastPath=false`; no Azure write
+  occurs until the environment gate is approved.
+- [ ] After it completes, read back the running revision, image tag, `APP_VERSION`,
+  `GIT_SHA`, and feature flag. Read back the Application Insights deployment
+  annotation. Keep the simulation disabled until the rest of the demo path is
+  verified.
+
+### Phase 3 alert deployment
+
+- [ ] Merge the Phase 3 operations PR, then dispatch
+  `Deploy gate-to-alert operations` from `master` with `apply=true`. The job
+  validates and shows a `what-if` before applying only to `rg-g2a-lab`.
+- [ ] Add the presenter's email receiver to `ag-g2a-oncall` through the Azure
+  portal. Do not put an address in code or commit history. Read back the group
+  and receiver list before running the demo.
+- [ ] Read back both scheduled query rules and their action-group IDs. Run the
+  §B5 queries against `log-g2a`; do not report an alert as fired until it
+  appears in Azure Monitor.
+
+### Azure SRE Agent setup and readback
+
+- [ ] After explicit approval, create `sre-g2a` in `rg-g2a-agent` using the
+  subscription-available `centralus` option and a provider explicitly selected
+  from the portal's available choices. Set Review mode. Set the 2,000 AAU
+  active-flow limit in **Build + setup > Monitor > Agent consumption** and
+  record the value; always-on cost continues separately.
+- [ ] Read back the ARM resource with documented API version
+  `2025-05-01-preview`. Verify the managed scope is only `rg-g2a-lab` and
+  compare the identity's assignments with §B3: Reader on `rg-g2a-lab`,
+  Monitoring Reader, Log Analytics Reader on `log-g2a`, and Container Apps
+  Contributor only on `alert-engine`.
+
+  ```powershell
+  az rest --method get --url "https://management.azure.com/subscriptions/<approved-subscription-id>/resourceGroups/rg-g2a-agent/providers/Microsoft.App/agents/sre-g2a?api-version=2025-05-01-preview"
+  ```
+
+- [ ] In the SRE Agent portal, connect Azure Monitor alerts scoped to
+  `rg-g2a-lab`, this GitHub repository through the GitHub App, and Teams
+  channel `gate-to-alert-ops (lab)` if available. Otherwise use portal
+  notifications and portal approvals. Do not approve any agent action here.
+- [ ] Upload the three files from `ops/knowledge/`. Create response plan
+  `gate-to-alert degraded` in Review mode with the §B8.4 alert filter. Create
+  the two §B8 scheduled tasks. Apply the allow/ask/deny policies and the
+  resource-group boundary hook.
+- [ ] Use documented GET readbacks where supported: ARM GET for agent
+  connectors and scheduled-task sub-resources, plus the data-plane GET for
+  hooks. The API reference documents those operations but does not establish
+  the exact response-plan or tool-policy payload for this tenant; configure
+  those in the portal and verify their visible state there instead of
+  guessing an API body.
+- [ ] Run `alert estate review` once only after the alert estate and
+  `infra/estate/expected.json` are deployed. Compare outcome counts with the
+  expected file and retain the generated review PR as evidence.

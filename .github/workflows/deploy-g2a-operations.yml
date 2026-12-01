@@ -1,0 +1,112 @@
+name: Deploy gate-to-alert operations
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/deploy-g2a-operations.yml'
+      - 'workloads/gate-to-alert/infra/alerts.bicep'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Create or update only the G2A alert rules and action groups
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-g2a-operations
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install pinned Bicep compiler
+        shell: bash
+        run: az bicep install --version v0.49.2
+      - name: Compile operations template
+        shell: bash
+        run: az bicep build --file workloads/gate-to-alert/infra/alerts.bicep --outfile "$RUNNER_TEMP/g2a-alerts.json"
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/master'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: g2a-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.G2A_AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.G2A_AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      AZURE_CORE_OUTPUT: none
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Require the protected deployment branch and configured subscription
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/master" ]]; then
+            echo '::error::G2A operations deployment is permitted only from master.'
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, uuid
+          for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID"):
+              if not os.environ.get(name):
+                  raise SystemExit(f"Missing environment variable {name}")
+              uuid.UUID(os.environ[name])
+          PY
+      - name: Sign in with workload identity federation
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.G2A_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.G2A_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      - name: Validate exact deployment scope
+        shell: bash
+        run: |
+          active_subscription="$(az account show --query id --output tsv)"
+          if [[ "$active_subscription" != "$AZURE_SUBSCRIPTION_ID" ]]; then
+            echo '::error::The active Azure subscription does not match the configured G2A subscription.'
+            exit 1
+          fi
+          if [[ "$(az group exists --name rg-g2a-lab)" != "true" ]]; then
+            echo '::error::Required resource group rg-g2a-lab does not exist.'
+            exit 1
+          fi
+      - name: Validate and show scoped deployment
+        shell: bash
+        run: |
+          az deployment group validate \
+            --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/alerts.bicep \
+            --parameters location=southcentralus \
+            --only-show-errors
+          az deployment group what-if \
+            --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/alerts.bicep \
+            --parameters location=southcentralus \
+            --only-show-errors
+      - name: Deploy G2A alert rules and action groups
+        shell: bash
+        run: |
+          az deployment group create \
+            --resource-group rg-g2a-lab \
+            --template-file workloads/gate-to-alert/infra/alerts.bicep \
+            --parameters location=southcentralus \
+            --only-show-errors
+      - name: Clear Azure session
+        if: always()
+        shell: bash
+        run: az account clear
