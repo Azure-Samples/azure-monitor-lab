@@ -49,7 +49,7 @@ present; costs and AAU remain unmeasured.
 | A · Workload and telemetry | Latest repository workflow runs (context only) | Build and deployment run for this workload | Latest G2A deployment run `46707096563` succeeded | Done | `gh run view 46707096563` → `completed`, conclusion `success` | None |
 | B · Fault and scripts | Bounded 1.15.0 fault simulation | §B6 path behind `Features__ReadingFastPath`, with bounded concurrency and disposal | Code and focused tests are implemented locally; deployed flag remains false | Partial | `BoundedFaultSimulation.cs` caps at 2 events × 4 read-only connections for 90 s; `Program.cs` gates on firmware 3.8, missing temperature, and the feature flag; `dotnet test` → 4 passed | Merge Phase 2, deploy through the protected workflow, then verify B10.2–5 after Phase 3 prerequisites exist |
 | B · Fault and scripts | Release tags | `alert-engine-v1.14.2` and `alert-engine-v1.15.0` | Neither local nor remote tag found | Missing | `git tag --list 'alert-engine-v*'` and `git ls-remote --tags origin 'refs/tags/alert-engine-v*'` → no matches | Establish tags as part of Phase 2 history |
-| B · Fault and scripts | Merged bounded-simulation PR | Merged PR titled “alert-engine: bounded fault simulation for firmware 3.8 readings” | No matching PR found | Missing | `gh pr list --state all --search ...` → `[]` | Create the release history as part of Phase 2 |
+| B · Fault and scripts | Merged bounded-simulation PR | Merged PR titled “alert-engine: bounded fault simulation for firmware 3.8 readings” | PR #17 is open and unmerged | Partial | `gh pr view 17 --json state,title` → `OPEN`, expected title | Review and merge Phase 2; verify the merge SHA before creating release tags |
 | B · Fault and scripts | 1.15.0 changelog entry | Changelog entry for the bounded-simulation release | `CHANGELOG.md` entry added locally; no release tag exists | Partial | `workloads/gate-to-alert/CHANGELOG.md` documents the bounded, non-leaking simulation and defers the exact baseline SHA | Verify release history after merge; do not invent or backdate tags |
 | B · Fault and scripts | Fix branch | No fix branch prepared in advance | No matching `fix` branch among the inspected local/remote refs | Done | `git branch --all` and `git ls-remote origin 'refs/heads/*fix*'` → no matching branch | Keep absent until the incident flow requests a fix |
 | B · Fault and scripts | Incident scripts | `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`, `resume`, `teardown` | Scripts are implemented locally; not yet run against Azure. `teardown` is deliberately inventory-only and never deletes resources | Partial | `workloads/gate-to-alert/scripts/`; scope/syntax test validates 12 scripts and the local execution guard | Merge and run only through the protected G2A workflow; verify each Azure effect and the links import |
@@ -74,7 +74,8 @@ present; costs and AAU remain unmeasured.
 
 ## Demo-critical gaps
 
-The §B12 minimum for Wednesday is not met. The Docker and private Blob
+The §B12 minimum for Wednesday is not met. Phase 2 PR #17 is open but not
+merged. The Docker and private Blob
 connectivity fixes are deployed, live telemetry is flowing, and §B10.1 passed
 with a full 30-minute p95 below 30 seconds. Phase 2's bounded simulation,
 scripts, and workflow are implemented locally and pass focused tests, but are
