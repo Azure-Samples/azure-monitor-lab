@@ -3,19 +3,19 @@
 Azure audit date: 2026-12-01, telemetry snapshot through `18:37:19Z`, refreshed
 after deployment run `46707096563`.
 Scope: the selected subscription and only `rg-g2a-lab` and `rg-g2a-agent`.
-Live GitHub readback at `19:08Z`: PR #17 is merged at
-`26a3764837f0d157ff3de798507deee18d2217c3`. Release run `46722961726` passed
-validation but is waiting for the protected `g2a-deploy` environment approval;
-its Azure deployment has not started. The release will keep
-`Features__ReadingFastPath=false`.
+Live GitHub readback at `19:48Z`: PRs #17, #18, and #19 are merged. Release
+run `46722961726` passed validation but is waiting for the protected
+`g2a-deploy` environment approval; its Azure deployment has not started. The
+release will keep `Features__ReadingFastPath=false`. PR #19 merged the
+60-rule Wednesday-minimum estate; it is not deployed.
 PR #15 fixed Docker startup; PR #16 added private checkpoint connectivity.
 PR #17's bounded simulation is merged; the protected release run is awaiting
 environment approval, so the agent image has not changed.
 PR #18 merged at `f3f1f3e1a453e1c527db15e5b94f6d66c9d6c1a9`; its alert
 foundation and knowledge files are in `master`, but Azure deployment and
-portal configuration have not been verified. A 60-rule Wednesday-minimum
-estate manifest and Bicep deployment are now implemented locally and pass
-offline validation; they are not merged or deployed.
+portal configuration have not been verified. PR #19 also merged the seed
+manifest and Bicep deployment; offline validation passes, but the rules are
+not deployed.
 PostgreSQL is in Central US under the approved private-network exception. The
 Blob private endpoint is `Succeeded`/`Approved`, its DNS link is `Completed`,
 Storage public access remains disabled, and `alert-engine` is processing
@@ -66,12 +66,12 @@ present; costs and AAU remain unmeasured.
 | B · Fault and scripts | Fix branch | No fix branch prepared in advance | No matching `fix` branch among the inspected local/remote refs | Done | `git branch --all` and `git ls-remote origin 'refs/heads/*fix*'` → no matching branch | Keep absent until the incident flow requests a fix |
 | B · Fault and scripts | Incident scripts | `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`, `resume`, `teardown` | Scripts are implemented locally; not yet run against Azure. `teardown` is deliberately inventory-only and never deletes resources | Partial | `workloads/gate-to-alert/scripts/`; scope/syntax test validates 12 scripts and the local execution guard | Merge and run only through the protected G2A workflow; verify each Azure effect and the links import |
 | B · Fault and scripts | Release annotation | Documented release annotation method works | Shared helper and API contract exist; no live annotation was written during the read-only verification phase | Partial | `scripts/send-release-annotation.ps1` uses `PUT .../Annotations?api-version=2015-05-01`; Microsoft Learn confirms wire-level category `Deployment` | Verify a write/readback only in the approved Phase 2 release flow |
-| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; prior scoped Azure readback found no rule; Bicep compiles locally | Dispatch the protected operations workflow after the estate PR is merged; add/read back the presenter email receiver |
-| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; prior scoped Azure readback found no rule; Bicep compiles locally | Dispatch the protected operations workflow after the estate PR is merged; verify the query and firing history |
+| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; prior scoped Azure readback found no rule; Bicep compiles locally | After the Phase 2 release completes, dispatch the protected operations workflow; add/read back the presenter email receiver |
+| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; prior scoped Azure readback found no rule; Bicep compiles locally | After the Phase 2 release completes, dispatch the protected operations workflow; verify the query and firing history |
 | C · Alerts and health | `dyn-registry-active-connections` | Optional dynamic-threshold alert | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
 | C · Alerts and health | Health model and `health-*` alerts | Optional `hm-g2a-gate-to-alert` model and alerts | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
-| C · Alerts and health | Seeded estate | `infra/estate/expected.json`; Wednesday minimum about 60 rules; every seed tagged `estate=seed`, uses `ag-g2a-estate-noop`, and avoids reserved prefixes | Local manifest and Bicep now define 60 rules; no Azure rules have been deployed | Partial | `Validate-AlertEstate.ps1` → 60 rules and expected outcome/category counts; `az bicep build` → succeeds; prior scoped Resource Graph readback → 0 target rules | Merge the estate PR, deploy via protected workflow, then read back the 60 rules, tags, scopes, and action groups |
-| D · Azure SRE Agent | `sre-g2a` | Agent in `rg-g2a-agent`; supported region/provider; 2,000 monthly AAU cap | Agent not found; settings unavailable; Learn lists Central US but subscription and provider still require portal verification | Missing | `az group exists --name rg-g2a-agent` → `false`; Microsoft Learn supported-region list includes `centralus` | Obtain specific approval before creating the billable agent/group; confirm provider and AAU in portal |
+| C · Alerts and health | Seeded estate | `infra/estate/expected.json`; Wednesday minimum about 60 rules; every seed tagged `estate=seed`, uses `ag-g2a-estate-noop`, and avoids reserved prefixes | PR #19 merged the 60-rule manifest and Bicep; no Azure rules have been deployed | Partial | `gh pr view 19` → merged; `Validate-AlertEstate.ps1` → 60 rules; `az bicep build` → succeeds; prior scoped Resource Graph readback → 0 target rules | After the Phase 2 release completes, deploy via the protected workflow; read back all 60 rules, tags, scopes, and action groups |
+| D · Azure SRE Agent | `sre-g2a` | Agent in `rg-g2a-agent`; supported region/provider; 2,000 monthly AAU cap | Agent not found; user approved provisioning in Central US with a 2,000 AAU cap; subscription/provider availability still requires portal verification | Missing | `az group exists --name rg-g2a-agent` → `false`; Microsoft Learn lists `centralus`; user approval recorded | Confirm an available provider in the portal before creating the billable agent/group; read back the AAU cap |
 | D · Azure SRE Agent | Agent identity and RBAC | Reader on `rg-g2a-lab`, Monitoring Reader, Log Analytics Reader on `log-g2a`, and Container Apps Contributor only on `alert-engine` | Identity and assignments not found | Missing | Agent resource group absent | Apply and compare exact assignments with §B3; reject broader write scope |
 | D · Azure SRE Agent | Azure Monitor and GitHub connectors | Monitor alerts scoped to `rg-g2a-lab`; GitHub App connected to this repository | Not configured or verifiable; agent absent | Manual – verify in portal | Microsoft Learn documents connector sub-resources and GET/PUT, but no live agent exists to inspect | Configure only after approved agent creation; read back connector scope and repository |
 | D · Azure SRE Agent | Teams channel / approval path | `gate-to-alert-ops (lab)` or portal approvals if Teams preview is unavailable | Not configured or verifiable; tenant preview status unknown | Manual – verify in portal | No agent resource or channel state to inspect | Verify preview availability in tenant; use portal approvals if unavailable |
@@ -87,11 +87,11 @@ present; costs and AAU remain unmeasured.
 ## Demo-critical gaps
 
 The §B12 minimum for Wednesday is not met. Phase 2 PR #17 is merged, but its
-protected deployment was last observed waiting for environment approval.
+protected deployment is waiting for environment approval.
 The Docker and private Blob connectivity fixes are deployed, live telemetry is
 flowing, and §B10.1 passed its recorded baseline. PR #18's SLO/anomaly alert
-foundation is merged but not deployed. The 60-rule Wednesday-minimum estate
-now passes local manifest and Bicep validation, but is not merged or deployed.
+foundation and PR #19's 60-rule Wednesday-minimum estate are merged but not
+deployed.
 The SRE Agent, response plan, connectors, presenter notification, and estate
 review are still missing. Do not claim demo readiness until deployment,
 portal readbacks, and B10.2–8 evidence are complete. The existing general lab
@@ -222,9 +222,9 @@ or any other resource group.
   the protected environment. No Azure write or release annotation has occurred.
 - PR #18 merged the Phase 3 alert foundation and non-fault-specific knowledge
   files; its deployment workflow has not yet been run against Azure.
-- `az bicep build` passed for both `infra/alerts.bicep` and
-  `infra/estate/seed-alerts.bicep`; `Validate-AlertEstate.ps1` validated 60
-  unique names, categories, outcomes, and allowed metric IDs. The estate is
-  local only and awaits its reviewable PR.
+- PR #19 merged the 60-rule seed estate. `az bicep build` passed for both
+  `infra/alerts.bicep` and `infra/estate/seed-alerts.bicep`;
+  `Validate-AlertEstate.ps1` validated 60 unique names, categories, outcomes,
+  and allowed metric IDs. No target alert rules are deployed.
 - B10.2–8 remain pending; no SLO/anomaly firing, agent thread, estate review,
   or cost/AAU result is claimed.

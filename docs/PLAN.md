@@ -129,20 +129,18 @@ leak), and §B10.4 (approved rollback recovers p95 below 120 seconds within
 
 ## Priority 3 — §B12 Phase 3: minimum operations layer
 
-**Files:** PR #18 has merged the on-call action group, SLO/anomaly rules,
-knowledge files, protected operations workflow, and checklist changes. The
-current local change adds `workloads/gate-to-alert/infra/estate/expected.json`,
-its Bicep deployment, and a focused manifest test; it creates the 60-rule
-Wednesday-minimum slice without orphan resources. `docs/STATUS.md`,
-`docs/VERIFIED.md`, and `workloads/gate-to-alert/ops/SETUP-CHECKLIST.md` must
-track the split state: code merged/local versus not deployed. The health model
-and dynamic-threshold alert remain deferred.
+**Files:** PR #18 merged the on-call action group, SLO/anomaly rules, knowledge
+files, protected operations workflow, and checklist changes. PR #19 merged
+`workloads/gate-to-alert/infra/estate/expected.json`, its Bicep deployment, and
+a focused manifest test; it defines the 60-rule Wednesday-minimum slice
+without orphan resources. The health model and dynamic-threshold alert remain
+deferred.
 
-**Current state:** PR #18 is merged, but its Azure deployment did not run.
-The seed manifest defines 60 rules and passed local Bicep and PowerShell
-validation; this estate change still needs its own review and merge. The
-protected workflow will then validate and deploy the alert foundation and
-seed estate together, only to `rg-g2a-lab`.
+**Current state:** PRs #18 and #19 are merged, but the Azure deployment did not
+run. The seed manifest defines 60 rules and passed Bicep and PowerShell
+validation. Complete the approved Phase 2 release first; then the protected
+workflow can validate and deploy the alert foundation and seed estate together,
+only to `rg-g2a-lab`.
 
 **Azure resources:** Only `slo-gate-to-alert-p95`, `anomaly-registry-connections`,
 `ag-g2a-oncall`, the approximately 60 tagged seed rules using
