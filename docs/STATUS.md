@@ -1,27 +1,30 @@
-# Gate-to-alert status (Phase 2 release partially verified)
+# Gate-to-alert status (Phase 2 verified; Phase 3 deployment blocked before apply)
 
 Azure audit date: 2026-12-01; telemetry snapshot through `18:37:19Z`;
-application readback at `19:57Z`.
+application and annotation readback at `20:19Z`.
 Scope: the selected subscription and only `rg-g2a-lab` and `rg-g2a-agent`.
-Live GitHub readback at `19:48Z`: PRs #17, #18, and #19 are merged. Release
-run `46722961726` passed validation and its protected `g2a-deploy` approval,
-then failed during the release annotation step. Its app update did succeed:
-`alert-engine--0000003` is healthy on image/SHA
-`26a3764837f0d157ff3de798507deee18d2217c3`, version `1.15.0`, with
-`Features__ReadingFastPath=false`. No annotation was created. PR #19 merged
-the 60-rule Wednesday-minimum estate; it is not deployed.
+Live GitHub readback at `20:23Z`: PRs #17–#20 are merged. Release run
+`46734720777` completed successfully after its protected `g2a-deploy`
+approval. `alert-engine--0000004` is healthy and active on image/SHA
+`d5544c61699ea0054b5e698dabf6975d73cf2183`, version `1.15.0`, with two
+replicas and `Features__ReadingFastPath=false`. The documented annotation-list
+GET returned the deployment annotation at `20:16:08Z` (ID
+`a96c0bed-ae98-4582-923d-571cc58032ec`). Phase 3 run `46737029834` passed
+validation and its protected approval, then failed at the exact-scope guard
+before what-if or apply. `AZURE_CORE_OUTPUT=none` suppressed the default
+`az group exists` output; the workflow fix now requests `--output tsv`. No
+Azure changes were made by the failed run.
 PR #15 fixed Docker startup; PR #16 added private checkpoint connectivity.
 PR #17's bounded simulation is merged and deployed with the simulation
 disabled.
 PR #18 merged at `f3f1f3e1a453e1c527db15e5b94f6d66c9d6c1a9`; its alert
-foundation and knowledge files are in `master`, but Azure deployment and
-portal configuration have not been verified. PR #19 also merged the seed
-manifest and Bicep deployment; offline validation passes, but the rules are
-not deployed.
+foundation and knowledge files are in `master`; Azure deployment and portal
+configuration remain pending. PR #19 merged the 60-rule seed manifest and
+Bicep deployment; its Azure deployment is also pending.
 PostgreSQL is in Central US under the approved private-network exception. The
 Blob private endpoint is `Succeeded`/`Approved`, its DNS link is `Completed`,
 Storage public access remains disabled, and `alert-engine` is processing
-readings on healthy revision `alert-engine--0000003`. The other three apps
+readings on healthy revision `alert-engine--0000004`. The other three apps
 remain at their previously read-back `APP_VERSION=0.1.0`;
 `rg-g2a-agent` is still absent.
 
@@ -49,7 +52,7 @@ present; costs and AAU remain unmeasured.
 | A · Workload and telemetry | Checkpoint storage network path | Blob private endpoint in workload VNet; `privatelink.blob.core.windows.net`; public network access disabled | `pe-g2a-checkpoints` is `Succeeded`/`Approved`; DNS link `Completed`; private A record exists; public access disabled | Done | `az network private-endpoint show`, DNS zone/link/record reads, and last-10-minute `AppDependencies` → 3,305 successful Azure Blob operations, 0 failed | None |
 | A · Workload and telemetry | ACR | Basic registry | Basic; admin user disabled | Done | `az acr show` → `sku: Basic`, `adminUserEnabled: false`; four app identities have registry-scoped `AcrPull` | None |
 | A · Workload and telemetry | `cae-g2a` | Consumption environment logging to `log-g2a` | Environment is `Succeeded` in `southcentralus`; configured workspace ID matches `log-g2a` | Done | `az containerapp env show` → `provisioningState: Succeeded`, workspace ID `10986373-b749-42fa-bd18-6e96e85831d8` | None |
-| A · Workload and telemetry | `alert-engine` | Single revision; fixed min=max=2; no ingress; running expected image and settings | Healthy active revision `alert-engine--0000003`; image tag/GIT_SHA `26a3764837f0d157ff3de798507deee18d2217c3`; `APP_VERSION=1.15.0`; fast-path flag `false`; 2 replicas | Done | `az containerapp show` and `az containerapp revision list` at `19:57Z` → healthy active revision, expected image, version, SHA, and flag | Annotation step failed; fix the shared target resolver and rerun release for annotation readback |
+| A · Workload and telemetry | `alert-engine` | Single revision; fixed min=max=2; no ingress; running expected image and settings | Healthy active revision `alert-engine--0000004`; image tag/GIT_SHA `d5544c61699ea0054b5e698dabf6975d73cf2183`; `APP_VERSION=1.15.0`; fast-path flag `false`; 2 replicas | Done | `az containerapp show` and `az containerapp revision show` at `20:19Z` → healthy, active, expected image, version, SHA, and flag | Keep fast path disabled until Phase 3 and B10 checks pass |
 | A · Workload and telemetry | `notifier` | Internal ingress; min 1/max 2 | Internal ingress (`external: false`), 1 replica, healthy/running | Done | `AppTraces` SLI query → 279 `AlertDelivered` records in 30 minutes, p95 249.7409 ms | None |
 | A · Workload and telemetry | `fleet-portal` | External ingress; one replica | External ingress; 1 replica, healthy/running; health and database-backed summary endpoints return HTTP 200 | Done | Fleet Portal `/healthz` and `/api/depots/summary?minutes=1` GETs → HTTP 200 | Confirm telemetry-backed views once `alert-engine` is processing |
 | A · Workload and telemetry | `gate-sim` | One replica; no ingress; 03:00–03:20 UTC nightly burst | One replica; no ingress; `APP_VERSION=0.1.0`; `NIGHTLY_BURST` enabled | Partial | `az containerapp show` and simulator schedule; next burst ends 4h40m before demo | Verify burst completion and baseline recovery before the demo |
@@ -58,21 +61,21 @@ present; costs and AAU remain unmeasured.
 | A · Workload and telemetry | SLI telemetry, last 30 minutes | Run §B5 SLI query; report row count and current p95 | 279 delivered alerts; p95 249.7409 ms; latest event `18:37:19Z` | Done | `AppTraces` SLI query over 30 minutes → 279, p95 249.7409 ms; no `slo-*` or `anomaly-*` rules exist | B10.1 baseline accepted; continue Phase 2 |
 | A · Workload and telemetry | Segmentation attributes | `gate.firmware`, `reading.has_temperature`, and `engine.path` present in §B5 segmentation query | 9,752 `alert.evaluate` spans; all three attributes populated; firmware 3.7, temperature present, standard path | Done | Corrected `AppDependencies` query over 30 minutes → 9,752, 0 failed, p95 51.31 ms | Phase 2 must generate the distinct fault-path evidence safely |
 | A · Workload and telemetry | Npgsql connection-pool metric | Identify actual emitted metric and state attribute | `db.client.connection.count` with `used`/`idle`; `db.client.connection.max`; pool `alert-engine`; capacity 50 per replica, max used observed 1 | Done | `AppMetrics` over 10 minutes, grouped by name/state/replica using `Max` → live values and dimensions | Use the verified instrument and state in the anomaly query |
-| A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | Phase 1 deployment succeeded; Phase 2 OIDC build/push and app update succeeded, but annotation failed | Partial | `gh run view 46722961726` → OIDC succeeded, app update completed, release annotation target resolution failed | Merge the annotation resolver fix, rerun the protected release, and verify the annotation |
-| B · Fault and scripts | Controlled scenario workflow | Protected OIDC dispatch, master-only, scoped to `rg-g2a-lab`; tests before Azure actions | Run `46722961726` completed with failure after updating the app; only the annotation step failed | Partial | `gh run view 46722961726 --log-failed` → missing optional `amlab-component` tag caused target resolution failure; Azure revision readback confirms deployment | Fix the shared target resolver, rerun the protected release with fast path disabled, and verify annotation |
+| A · Workload and telemetry | GitHub Actions build/push/deploy with OIDC | Gate-to-alert-specific workflow; report its latest run | Phase 2 release run `46734720777` succeeded with OIDC; app and annotation verified | Done | `gh run view 46734720777` → all jobs succeeded; Azure readbacks confirm revision `alert-engine--0000004` and annotation `a96c0bed-ae98-4582-923d-571cc58032ec` | Continue to Phase 3 deployment |
+| B · Fault and scripts | Controlled scenario workflow | Protected OIDC dispatch, master-only, scoped to `rg-g2a-lab`; tests before Azure actions | Phase 2 run `46734720777` succeeded; Phase 3 run `46737029834` passed validation and approval but failed its scope guard before any deployment | Partial | `gh run view 46737029834 --log-failed` → guard did not see default output because `AZURE_CORE_OUTPUT=none`; explicit `--output tsv` locally returns `true` | Merge the explicit-output guard fix and rerun the protected Phase 3 workflow |
 | A · Workload and telemetry | Latest repository workflow runs (context only) | Build and deployment run for this workload | Latest G2A deployment run `46707096563` succeeded | Done | `gh run view 46707096563` → `completed`, conclusion `success` | None |
-| B · Fault and scripts | Bounded 1.15.0 fault simulation | §B6 path behind `Features__ReadingFastPath`, with bounded concurrency and disposal | PR #17 merged and deployed; fast path remains disabled | Partial | `az containerapp show`/revision list → image SHA `26a3764837f0d157ff3de798507deee18d2217c3`, version `1.15.0`, flag `false`; run `46722961726` failed later at annotation | Complete release annotation readback; keep fast path disabled until Phase 3 and B10 checks pass |
+| B · Fault and scripts | Bounded 1.15.0 fault simulation | §B6 path behind `Features__ReadingFastPath`, with bounded concurrency and disposal | PR #17 merged and deployed; fast path remains disabled | Partial | `az containerapp show` → image SHA `d5544c61699ea0054b5e698dabf6975d73cf2183`, version `1.15.0`, flag `false` | Keep disabled until Phase 3 and B10 checks pass |
 | B · Fault and scripts | Release tags | `alert-engine-v1.14.2` and `alert-engine-v1.15.0` | Neither local nor remote tag found | Missing | `git tag --list 'alert-engine-v*'` and `git ls-remote --tags origin 'refs/tags/alert-engine-v*'` → no matches | Establish tags as part of Phase 2 history |
 | B · Fault and scripts | Merged bounded-simulation PR | Merged PR titled “alert-engine: bounded fault simulation for firmware 3.8 readings” | PR #17 merged at `26a3764837f0d157ff3de798507deee18d2217c3` | Done | `gh pr view 17 --json state,mergedAt,mergeCommit` → merged | No release tags have been created; record only verified image/source SHAs |
 | B · Fault and scripts | 1.15.0 changelog entry | Changelog entry for the bounded-simulation release | `CHANGELOG.md` entry is merged; no named release tags exist | Partial | `gh pr view 17` → merged; `workloads/gate-to-alert/CHANGELOG.md` documents the bounded, non-leaking simulation | Add version tags only after release and source SHAs are verified; do not backdate tags |
 | B · Fault and scripts | Fix branch | No fix branch prepared in advance | No matching `fix` branch among the inspected local/remote refs | Done | `git branch --all` and `git ls-remote origin 'refs/heads/*fix*'` → no matching branch | Keep absent until the incident flow requests a fix |
-| B · Fault and scripts | Incident scripts | `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`, `resume`, `teardown` | Scripts are merged; no fault-injection or rehearsal action has run. The release action deployed 1.15.0 but failed at annotation. `teardown` is inventory-only and never deletes resources | Partial | `gh pr view 17` → merged; scope/syntax test passed for 12 scripts; run `46722961726` failed after app update | Fix annotation resolution, then run only required protected operations and record each Azure readback |
-| B · Fault and scripts | Release annotation | Documented release annotation method works | Annotation was not created: the shared resolver errored when the explicitly selected `appi-g2a` component had no optional tags | Partial | `gh run view 46722961726 --log-failed` → missing `amlab-component` property; regression test and resolver fix are in PR #20 | Merge the resolver fix, rerun the release workflow, and read back the annotation |
-| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; prior scoped Azure readback found no rule; Bicep compiles locally | After the Phase 2 release completes, dispatch the protected operations workflow; add/read back the presenter email receiver |
-| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; prior scoped Azure readback found no rule; Bicep compiles locally | After the Phase 2 release completes, dispatch the protected operations workflow; verify the query and firing history |
+| B · Fault and scripts | Incident scripts | `inject`, `release`, `firmware`, `wave`, `rollback`, `reset`, `rehearse`, `export-links`, `pause`, `resume`, `teardown` | Scripts are merged; no fault-injection or rehearsal action has run. Release deployed 1.15.0 and created its annotation. `teardown` is inventory-only and never deletes resources | Partial | `gh pr view 17` → merged; scope/syntax test passed for 12 scripts; run `46734720777` succeeded | Run only the required protected operations and record each Azure readback |
+| B · Fault and scripts | Release annotation | Documented release annotation method works | Deployment annotation created and read back | Done | `gh run view 46734720777` → annotation create succeeded; documented list GET returned ID `a96c0bed-ae98-4582-923d-571cc58032ec`, category `Deployment`, event `20:16:08Z` | None |
+| C · Alerts and health | `slo-gate-to-alert-p95` | Enabled Sev 1 log alert; §B5 query, 5-minute frequency, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; Phase 3 run `46737029834` failed before what-if/apply; no Azure changes | Merge the explicit-output guard fix and rerun Phase 3; read back rule and action group, then add/read back presenter receiver |
+| C · Alerts and health | `anomaly-registry-connections` | Enabled Sev 2 log alert; §B5 query, 5-minute frequency, 1-day range, `ag-g2a-oncall`; fired in last 7 days | PR #18 is merged; rule is not deployed or live-verified | Partial | `gh pr view 18` → merged; Phase 3 run `46737029834` failed before what-if/apply; no Azure changes | Merge the explicit-output guard fix and rerun Phase 3; verify rule query and firing history |
 | C · Alerts and health | `dyn-registry-active-connections` | Optional dynamic-threshold alert | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
 | C · Alerts and health | Health model and `health-*` alerts | Optional `hm-g2a-gate-to-alert` model and alerts | Not found | Missing | Scoped Resource Graph query → 0 records | Optional; defer until after Wednesday minimum |
-| C · Alerts and health | Seeded estate | `infra/estate/expected.json`; Wednesday minimum about 60 rules; every seed tagged `estate=seed`, uses `ag-g2a-estate-noop`, and avoids reserved prefixes | PR #19 merged the 60-rule manifest and Bicep; no Azure rules have been deployed | Partial | `gh pr view 19` → merged; `Validate-AlertEstate.ps1` → 60 rules; `az bicep build` → succeeds; prior scoped Resource Graph readback → 0 target rules | After the Phase 2 release completes, deploy via the protected workflow; read back all 60 rules, tags, scopes, and action groups |
+| C · Alerts and health | Seeded estate | `infra/estate/expected.json`; Wednesday minimum about 60 rules; every seed tagged `estate=seed`, uses `ag-g2a-estate-noop`, and avoids reserved prefixes | PR #19 merged the 60-rule manifest and Bicep; Phase 3 workflow failed before apply | Partial | `gh pr view 19` → merged; Phase 3 validation passed; scope guard failed before what-if/apply | Merge the explicit-output guard fix and rerun Phase 3; read back all seed rules, tags, scopes, and action groups |
 | D · Azure SRE Agent | `sre-g2a` | Agent in `rg-g2a-agent`; supported region/provider; 2,000 monthly AAU cap | Agent not found; user approved provisioning in Central US with a 2,000 AAU cap; subscription/provider availability still requires portal verification | Missing | `az group exists --name rg-g2a-agent` → `false`; Microsoft Learn lists `centralus`; user approval recorded | Confirm an available provider in the portal before creating the billable agent/group; read back the AAU cap |
 | D · Azure SRE Agent | Agent identity and RBAC | Reader on `rg-g2a-lab`, Monitoring Reader, Log Analytics Reader on `log-g2a`, and Container Apps Contributor only on `alert-engine` | Identity and assignments not found | Missing | Agent resource group absent | Apply and compare exact assignments with §B3; reject broader write scope |
 | D · Azure SRE Agent | Azure Monitor and GitHub connectors | Monitor alerts scoped to `rg-g2a-lab`; GitHub App connected to this repository | Not configured or verifiable; agent absent | Manual – verify in portal | Microsoft Learn documents connector sub-resources and GET/PUT, but no live agent exists to inspect | Configure only after approved agent creation; read back connector scope and repository |
@@ -88,13 +91,15 @@ present; costs and AAU remain unmeasured.
 
 ## Demo-critical gaps
 
-The §B12 minimum for Wednesday is not met. Phase 2 PR #17 is merged and
-`alert-engine` 1.15.0 is deployed with the fast path disabled, but the release
-annotation failed.
+The §B12 minimum for Wednesday is not met. Phase 2 is complete: `alert-engine`
+1.15.0 is healthy with the fast path disabled, and its deployment annotation
+is present. Phase 3's alert and 60-rule estate deployment passed validation
+and approval but hit a scope-guard output issue before what-if/apply; a narrow
+workflow fix is required before rerunning it.
 The Docker and private Blob connectivity fixes are deployed, live telemetry is
 flowing, and §B10.1 passed its recorded baseline. PR #18's SLO/anomaly alert
 foundation and PR #19's 60-rule Wednesday-minimum estate are merged but not
-deployed.
+yet deployed.
 The SRE Agent, response plan, connectors, presenter notification, and estate
 review are still missing. Do not claim demo readiness until deployment,
 portal readbacks, and B10.2–8 evidence are complete. The existing general lab
@@ -213,7 +218,7 @@ Azure Container Apps created its platform-managed `ME_cae-g2a_rg-g2a-lab_southce
 resource group for the environment; the workflow did not target `rg-g2a-agent`
 or any other resource group.
 
-## Phase 2/3 code validation (deployment pending)
+## Phase 2/3 validation and deployment state
 
 - `dotnet test workloads/gate-to-alert/tests/G2a.AlertEngine.Tests/...` —
   four focused tests passed for disposal, partial-open failure, two-event
@@ -221,19 +226,25 @@ or any other resource group.
 - `pwsh -File workloads/gate-to-alert/tests/Validate-ControlScripts.ps1` —
   syntax and non-destructive scope guards passed for 12 scripts; Log Analytics
   JSON result parsing was checked against table- and array-shaped responses.
-- Phase 2 workflow run `46722961726`: validation and OIDC sign-in passed; the
-  app update succeeded, then annotation targeting failed because an optional
-  resource tag was absent. Live readback confirms healthy revision
-  `alert-engine--0000003`, 1.15.0, and a disabled fast path.
+- Phase 2 run `46734720777` completed successfully after PR #20 merged.
+  Validation, OIDC, image push, app update, and annotation creation all passed.
+  Live readback confirms healthy active revision `alert-engine--0000004`,
+  image/source SHA `d5544c61699ea0054b5e698dabf6975d73cf2183`, version 1.15.0,
+  two replicas, and a disabled fast path. The documented annotation list GET
+  returned the matching `Deployment` event at `20:16:08Z`.
 - `pwsh -NoLogo -NoProfile -File scripts/tests/lab-operations-execution.Tests.ps1`
   passed with a new StrictMode regression case for an explicitly selected
-  untagged Application Insights component. The matching resolver fix is in
-  PR #20; the live annotation remains pending.
+  untagged Application Insights component. PR #20 merged at
+  `d5544c61699ea0054b5e698dabf6975d73cf2183`.
 - PR #18 merged the Phase 3 alert foundation and non-fault-specific knowledge
-  files; its deployment workflow has not yet been run against Azure.
+  files. Phase 3 run `46737029834` passed Bicep compilation and estate
+  validation and received protected approval, then failed at the exact-scope
+  guard before what-if/apply because `AZURE_CORE_OUTPUT=none` suppressed the
+  default `az group exists` output. A local read-only reproduction confirms
+  `--output tsv` returns `true` for `rg-g2a-lab`.
 - PR #19 merged the 60-rule seed estate. `az bicep build` passed for both
   `infra/alerts.bicep` and `infra/estate/seed-alerts.bicep`;
   `Validate-AlertEstate.ps1` validated 60 unique names, categories, outcomes,
-  and allowed metric IDs. No target alert rules are deployed.
+  and allowed metric IDs. Azure deployment and live rule readbacks are pending.
 - B10.2–8 remain pending; no SLO/anomaly firing, agent thread, estate review,
   or cost/AAU result is claimed.

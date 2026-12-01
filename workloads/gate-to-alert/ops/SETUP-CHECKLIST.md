@@ -69,27 +69,31 @@ No portal-only Phase 1 configuration is identified.
 
 ### Phase 2 release gate
 
-- [x] Approve the protected `g2a-deploy` environment for workflow run
-  `46722961726`. The 1.15.0 image was deployed with
+- [x] Merge PR #20, which fixes the shared Application Insights target
+  resolver for an explicitly selected untagged component and adds the
+  StrictMode regression test.
+- [x] Approve the protected `g2a-deploy` environment for successful release
+  run `46734720777`; the 1.15.0 image was deployed with
   `Features__ReadingFastPath=false`.
 - [x] Read back the running revision, image tag, `APP_VERSION`, `GIT_SHA`, and
-  feature flag. Revision `alert-engine--0000003` is healthy and active on
-  image/SHA `26a3764837f0d157ff3de798507deee18d2217c3`, version `1.15.0`,
-  fast path `false`.
-- [ ] Fix the shared Application Insights target resolver and add its
-  StrictMode regression test (PR #20). The release run failed after the app
-  update because `appi-g2a` has no optional `amlab-component` tag. After PR #20
-  merges, rerun the protected release and read back the Deployment annotation.
-  Keep the simulation disabled until the rest of the demo path is verified.
+  feature flag. Revision `alert-engine--0000004` is healthy and active on
+  image/SHA `d5544c61699ea0054b5e698dabf6975d73cf2183`, version `1.15.0`,
+  fast path `false`, with two replicas.
+- [x] Read back the `Deployment` annotation using the documented
+  Application Insights Annotations list operation (`2015-05-01`) with
+  `start`/`end`: ID `a96c0bed-ae98-4582-923d-571cc58032ec`, event
+  `2026-12-01T20:16:08Z`.
+- [ ] Keep the simulation disabled until the rest of the demo path is verified.
 
 ### Phase 3 alert and estate deployment
 
 - [ ] PR #18 merged the SLO/anomaly alert foundation and non-fault-specific
-  knowledge files; PR #19 merged the 60-rule estate. Neither is deployed.
-  Complete the Phase 2 release first, then dispatch `Deploy gate-to-alert
-  operations` from `master` with `apply=true`. The protected job validates and
-  shows a `what-if` before applying the alert foundation and seed estate only
-  to `rg-g2a-lab`.
+  knowledge files; PR #19 merged the 60-rule estate. Phase 2 is complete.
+  Phase 3 run `46737029834` passed validation and received approval but failed
+  before what-if/apply: `AZURE_CORE_OUTPUT=none` suppressed the default output
+  from the exact-scope `az group exists` check. The workflow now specifies
+  `--output tsv`; merge the fix and rerun through `g2a-deploy`, then verify
+  what-if/apply stayed within `rg-g2a-lab` and read back the deployed rules.
 - [ ] Add the presenter's email receiver to `ag-g2a-oncall` through the Azure
   portal. Do not put an address in code or commit history. Read back the group
   and receiver list before running the demo.

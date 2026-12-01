@@ -88,7 +88,7 @@ jobs:
             echo '::error::The active Azure subscription does not match the configured G2A subscription.'
             exit 1
           fi
-          if [[ "$(az group exists --name rg-g2a-lab)" != "true" ]]; then
+          if [[ "$(az group exists --name rg-g2a-lab --output tsv)" != "true" ]]; then
             echo '::error::Required resource group rg-g2a-lab does not exist.'
             exit 1
           fi
