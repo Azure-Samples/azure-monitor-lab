@@ -90,6 +90,10 @@ separate and was not changed.
 - The approved workflow run `46666970420` completed successfully at
   `2026-12-01T14:42:58Z`; OIDC deployment, image push, app revisions, and the
   registry seed execution succeeded.
+- The hosted validation-only run `46693559723` completed successfully on the
+  remediation commit: all .NET projects and tests, all five container image
+  builds, and isolated Bicep compilation passed with `deploy=false`; it made no
+  Azure changes.
 - §B10.1 is **not accepted**: corrected §B5 KQL queries (single-quoted string
   literals) for SLI, segmentation and `AppMetrics` over the last 30 minutes
   returned no rows. No p95,
