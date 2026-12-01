@@ -48,12 +48,13 @@ jobs:
         shell: bash
         run: |
           build_image() {
-            local project="$1" assembly="$2"
+            local project="$1" assembly="$2" image
+            image="$(printf '%s' "$assembly" | tr '[:upper:]' '[:lower:]')"
             docker build \
               --file workloads/gate-to-alert/docker/Dockerfile \
               --build-arg "APP_PROJECT=$project" \
               --build-arg "APP_DLL=$assembly" \
-              --tag "g2a-validation/$assembly:$GITHUB_SHA" .
+              --tag "g2a-validation/$image:$GITHUB_SHA" .
           }
           build_image workloads/gate-to-alert/src/G2a.GateSim/G2a.GateSim.csproj G2a.GateSim
           build_image workloads/gate-to-alert/src/G2a.AlertEngine/G2a.AlertEngine.csproj G2a.AlertEngine
