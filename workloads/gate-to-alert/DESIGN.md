@@ -145,7 +145,7 @@ public async Task<TyreAlert?> HandleWithoutTemperatureAsync(GateRead read, Cance
 **SLI — p95 gate-to-alert, 1-minute bins**
 ```kusto
 AppTraces
-| where AppRoleName == "notifier" and Message has "AlertDelivered"
+| where AppRoleName == 'notifier' and Message has 'AlertDelivered'
 | extend ms = todouble(Properties.GateToAlertMs)
 | summarize p95 = percentile(ms, 95), alerts = count() by bin(TimeGenerated, 1m)
 ```
@@ -154,7 +154,7 @@ AppTraces
 ```kusto
 AppTraces
 | where TimeGenerated > ago(10m)
-| where AppRoleName == "notifier" and Message has "AlertDelivered"
+| where AppRoleName == 'notifier' and Message has 'AlertDelivered'
 | summarize p95 = percentile(todouble(Properties.GateToAlertMs), 95)
 | where p95 > 120000
 ```
@@ -163,7 +163,7 @@ AppTraces
 ```kusto
 AppMetrics
 | where TimeGenerated > ago(24h)
-| where AppRoleName == "alert-engine" and Name == "<npgsql pool usage metric>"   // verify name and state attribute
+| where AppRoleName == 'alert-engine' and Name == '<npgsql pool usage metric>'   // verify name and state attribute
 | make-series used = max(Max) default = 0 on TimeGenerated from ago(24h) to now() step 1m
 | extend (flag, score, baseline) = series_decompose_anomalies(used, 3.0, -1, 'linefit')
 | mv-expand TimeGenerated to typeof(datetime), used to typeof(double), flag to typeof(int), baseline to typeof(double)
@@ -177,11 +177,11 @@ AppMetrics
 **Segmentation the agent must be able to reproduce**
 ```kusto
 AppRequests
-| where AppRoleName == "alert-engine" and Name == "alert.evaluate"
+| where AppRoleName == 'alert-engine' and Name == 'alert.evaluate'
 | summarize n = count(), failed = countif(Success == false), p95 = percentile(DurationMs, 95)
-    by firmware = tostring(Properties["gate.firmware"]),
-       hasTemperature = tostring(Properties["reading.has_temperature"]),
-       path = tostring(Properties["engine.path"])
+    by firmware = tostring(Properties['gate.firmware']),
+       hasTemperature = tostring(Properties['reading.has_temperature']),
+       path = tostring(Properties['engine.path'])
 ```
 
 **Health model `hm-g2a-gate-to-alert`** (*verify* schema): entities Event Hubs, alert-engine, PostgreSQL, notifier; root = gate-to-alert path. Signals: SLI p95 (degraded > 90 s, unhealthy > 120 s), pool usage (anomaly query or learned threshold), alert-engine failure rate, Event Hubs Resource Health. Health alerts → `ag-g2a-oncall`, names prefixed `health-`.
