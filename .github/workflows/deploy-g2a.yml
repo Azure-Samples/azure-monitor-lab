@@ -1,0 +1,219 @@
+name: Deploy gate-to-alert
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Validate and build only unless explicitly enabled after the G2A resource groups exist
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gate-to-alert
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Validate deployment gate
+        shell: bash
+        env:
+          DEPLOY: ${{ inputs.deploy }}
+        run: |
+          if [[ "$DEPLOY" == "true" && "$GITHUB_REF" != "refs/heads/master" ]]; then
+            echo '::error::Azure deployment is permitted only from master.'
+            exit 1
+          fi
+      - name: Build gate-to-alert projects
+        shell: bash
+        run: |
+          for project in workloads/gate-to-alert/src/*/*.csproj; do
+            dotnet build "$project" --configuration Release
+          done
+          dotnet test workloads/gate-to-alert/tests/G2a.GateSim.Tests/G2a.GateSim.Tests.csproj \
+            --configuration Release
+      - name: Compile isolated Bicep
+        shell: bash
+        run: |
+          az bicep install --version v0.49.2
+          az bicep build --file workloads/gate-to-alert/infra/main.bicep \
+            --outfile "$RUNNER_TEMP/g2a-main.json"
+
+  deploy:
+    if: inputs.deploy
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: g2a-deploy
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.G2A_AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.G2A_AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      DEPLOYER_OBJECT_ID: ${{ vars.G2A_DEPLOYER_OBJECT_ID }}
+      RESOURCE_GROUP: rg-g2a-lab
+      IMAGE_TAG: ${{ github.sha }}
+      APP_VERSION: 0.1.0
+      AZURE_CORE_OUTPUT: none
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Validate OIDC configuration and target scope
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, uuid
+          for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID", "DEPLOYER_OBJECT_ID"):
+              if not os.environ.get(name):
+                  raise SystemExit(f"Missing repository variable {name}")
+          for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID", "DEPLOYER_OBJECT_ID"):
+              uuid.UUID(os.environ[name])
+          if os.environ["RESOURCE_GROUP"] != "rg-g2a-lab":
+              raise SystemExit("Deployment target must be rg-g2a-lab")
+          if not re.fullmatch(r"[0-9a-f]{40}", os.environ["IMAGE_TAG"]):
+              raise SystemExit("IMAGE_TAG must be a full Git commit SHA")
+          PY
+      - name: Sign in with workload identity federation
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.G2A_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.G2A_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.G2A_AZURE_SUBSCRIPTION_ID }}
+      - name: Compile and validate base deployment
+        shell: bash
+        run: |
+          az bicep install --version v0.49.2
+          az bicep build --file workloads/gate-to-alert/infra/main.bicep \
+            --outfile "$RUNNER_TEMP/g2a-main.json"
+          az deployment group validate \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file "$RUNNER_TEMP/g2a-main.json" \
+            --parameters deployApps=false imageTag="$IMAGE_TAG" appVersion="$APP_VERSION" \
+              gitSha="$GITHUB_SHA" deployerObjectId="$DEPLOYER_OBJECT_ID"
+          az deployment group what-if \
+            --resource-group "$RESOURCE_GROUP" \
+            --mode Incremental \
+            --template-file "$RUNNER_TEMP/g2a-main.json" \
+            --parameters deployApps=false imageTag="$IMAGE_TAG" appVersion="$APP_VERSION" \
+              gitSha="$GITHUB_SHA" deployerObjectId="$DEPLOYER_OBJECT_ID" \
+            --output json
+      - name: Deploy base resources
+        shell: bash
+        run: |
+          az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "g2a-base-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --mode Incremental \
+            --template-file "$RUNNER_TEMP/g2a-main.json" \
+            --parameters deployApps=false imageTag="$IMAGE_TAG" appVersion="$APP_VERSION" \
+              gitSha="$GITHUB_SHA" deployerObjectId="$DEPLOYER_OBJECT_ID"
+          registry_name="$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name "g2a-base-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --query properties.outputs.registryName.value --output tsv)"
+          bootstrap_admin_id="$(az identity show --resource-group "$RESOURCE_GROUP" \
+            --name id-g2a-bootstrap --query principalId --output tsv)"
+          if [[ -z "$bootstrap_admin_id" ]]; then
+            echo '::error::The bootstrap managed identity principal ID was not returned.'
+            exit 1
+          fi
+          echo "G2A_REGISTRY_NAME=$registry_name" >> "$GITHUB_ENV"
+          echo "G2A_BOOTSTRAP_ADMIN_ID=$bootstrap_admin_id" >> "$GITHUB_ENV"
+      - name: Sign in to the G2A registry and push workload images
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if az acr login --name "$G2A_REGISTRY_NAME" --only-show-errors; then
+              break
+            fi
+            if [[ "$attempt" == 5 ]]; then
+              echo '::error::Unable to authenticate to the G2A registry with the federated identity.'
+              exit 1
+            fi
+            sleep 15
+          done
+          build_and_push() {
+            local image_name="$1" project="$2" assembly="$3"
+            docker build \
+              --file workloads/gate-to-alert/docker/Dockerfile \
+              --build-arg "APP_PROJECT=$project" \
+              --build-arg "APP_DLL=$assembly" \
+              --tag "$G2A_REGISTRY_NAME.azurecr.io/$image_name:$IMAGE_TAG" .
+            docker push "$G2A_REGISTRY_NAME.azurecr.io/$image_name:$IMAGE_TAG"
+          }
+          build_and_push gate-sim workloads/gate-to-alert/src/G2a.GateSim/G2a.GateSim.csproj G2a.GateSim
+          build_and_push alert-engine workloads/gate-to-alert/src/G2a.AlertEngine/G2a.AlertEngine.csproj G2a.AlertEngine
+          build_and_push notifier workloads/gate-to-alert/src/G2a.Notifier/G2a.Notifier.csproj G2a.Notifier
+          build_and_push fleet-portal workloads/gate-to-alert/src/G2a.FleetPortal/G2a.FleetPortal.csproj G2a.FleetPortal
+          build_and_push registry-seed workloads/gate-to-alert/src/G2a.RegistrySeed/G2a.RegistrySeed.csproj G2a.RegistrySeed
+      - name: Preview and deploy app revisions
+        shell: bash
+        run: |
+          az deployment group validate \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file "$RUNNER_TEMP/g2a-main.json" \
+            --parameters deployApps=true imageTag="$IMAGE_TAG" appVersion="$APP_VERSION" \
+              gitSha="$GITHUB_SHA" deployerObjectId="$DEPLOYER_OBJECT_ID" \
+              bootstrapAdminObjectId="$G2A_BOOTSTRAP_ADMIN_ID"
+          az deployment group what-if \
+            --resource-group "$RESOURCE_GROUP" \
+            --mode Incremental \
+            --template-file "$RUNNER_TEMP/g2a-main.json" \
+            --parameters deployApps=true imageTag="$IMAGE_TAG" appVersion="$APP_VERSION" \
+              gitSha="$GITHUB_SHA" deployerObjectId="$DEPLOYER_OBJECT_ID" \
+              bootstrapAdminObjectId="$G2A_BOOTSTRAP_ADMIN_ID" \
+            --output json
+          az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "g2a-apps-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --mode Incremental \
+            --template-file "$RUNNER_TEMP/g2a-main.json" \
+            --parameters deployApps=true imageTag="$IMAGE_TAG" appVersion="$APP_VERSION" \
+              gitSha="$GITHUB_SHA" deployerObjectId="$DEPLOYER_OBJECT_ID" \
+              bootstrapAdminObjectId="$G2A_BOOTSTRAP_ADMIN_ID"
+      - name: Seed the registry through the VNet-only job
+        shell: pwsh
+        run: |
+          ./workloads/gate-to-alert/scripts/seed-registry.ps1 `
+            -ResourceGroup rg-g2a-lab `
+            -SubscriptionId "$env:AZURE_SUBSCRIPTION_ID" `
+            -Confirm:$false
+      - name: Verify resource-group boundary
+        shell: bash
+        run: |
+          managed_resource_group="$(az containerapp env show \
+            --name cae-g2a --resource-group "$RESOURCE_GROUP" \
+            --query properties.infrastructureResourceGroup --output tsv)"
+          if [[ ! "$managed_resource_group" =~ ^ME_[A-Za-z0-9_-]+$ ]]; then
+            echo '::error::The Container Apps managed resource group was not returned in the expected format.'
+            exit 1
+          fi
+          out_of_scope="$(az graph query --subscriptions "$AZURE_SUBSCRIPTION_ID" \
+            -q "Resources | where resourceGroup !in~ ('rg-g2a-lab', 'rg-g2a-agent', '$managed_resource_group') | where tags.workload == 'gate-to-alert' | project resourceGroup, name, type" \
+            --query data --output json)"
+          if [[ "$out_of_scope" != "[]" ]]; then
+            echo '::error::Found G2A-tagged user resources outside the approved resource groups.'
+            exit 1
+          fi
+          echo 'Direct G2A deployment resources remain within rg-g2a-lab.'
+      - name: Clear Azure session
+        if: always()
+        shell: bash
+        run: az account clear
