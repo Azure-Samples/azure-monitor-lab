@@ -35,6 +35,9 @@ contributing:
   boundaries (A–E).
 - Prefer **placeholders** (`<YOUR-SUBSCRIPTION-ID>`, `your.alias@example.com`)
   in any example or template files.
+- Pin external GitHub Actions and reusable workflow references to full-length
+  40-character commit SHAs, not mutable tags or branches. Keep the version in an
+  inline comment for readability.
 
 ## Development workflow
 
