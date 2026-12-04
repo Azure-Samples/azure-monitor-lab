@@ -262,7 +262,7 @@ test('header embeds the official SVG so the wordmark can override its dark-mode 
   assert.doesNotMatch(html, /<img class="brand-logo"/);
   assert.match(html, /<title>Azure Observability Lab/);
   assert.match(logo, /<title id="logo-title">Azure Observability Lab<\/title>/);
-  assert.match(logo, />Observability<\/text>/);
+  assert.match(logo, />Observability <tspan fill="#0078D4">Lab<\/tspan><\/text>/);
   assert.doesNotMatch(html, /Azure Monitor Lab|>Azure Monitor<\/text>/);
   assert.equal(await readFile(new URL('../../_site/assets/logo.svg', import.meta.url), 'utf8'), logo);
 });
