@@ -92,7 +92,7 @@ test('Control Center presents two documentation entry points and valid contextua
   const operations = [];
   page.on('request', request => { if (request.method() === 'POST') operations.push(request.url()); });
   await prepare(page);
-  await expect(page).toHaveTitle('Azure Monitor Lab Control Center');
+  await expect(page).toHaveTitle('Azure Observability Lab Control Center');
   await expect(page.getByRole('tab', { name: 'Traffic & Faults', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('link', { name: 'Guide', exact: true })).toHaveAttribute('href', `${docsUrl}LAB-CONTROL-CENTER.md`);
   await expect(page.getByRole('link', { name: 'Scenarios', exact: true })).toHaveAttribute('href', `${docsUrl}DEMO-SCENARIOS.md`);
@@ -161,7 +161,7 @@ for (const width of [1440, 390, 320]) {
     await prepare(page);
     await page.evaluate(() => document.fonts.ready);
     if (width <= 760) {
-      await page.locator('[data-action="health"]').scrollIntoViewIfNeeded();
+      await page.locator('[data-action="health"]').evaluate(action => action.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await expect.poll(() => page.evaluate(() => {
         const action = document.querySelector('[data-action="health"]').getBoundingClientRect();
         return action.top >= 0 && action.bottom <= document.querySelector('.mobile-feedback').getBoundingClientRect().top;

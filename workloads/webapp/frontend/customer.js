@@ -1,8 +1,10 @@
 import '@fontsource-variable/manrope';
 import './customer.css';
+import labLogo from '../../../docs/azure-observability-lab-logo.svg';
 import { flushBrowserTelemetry, initializeBrowserTelemetry, trackLabEvent, trackLabPageView } from './telemetry.js';
 
 const byId = id => document.getElementById(id);
+byId('customer-brand-mark').src = new URL(labLogo, `${location.origin}/customer/`).href;
 const allowedSegments = new Set(['new', 'returning', 'premium']);
 const allowedVariants = new Set(['A', 'B']);
 const allowedOutcomes = new Set(['success', 'declined']);

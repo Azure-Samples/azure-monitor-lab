@@ -1,4 +1,4 @@
-# Health Model for the Azure Monitor Lab
+# Health Model for the Azure Observability Lab
 
 This model, `hm-amlab-flows`, shows whether the lab can do what presenters use it for. It sits next to the demo model `hm-amlab-workload` ([scenario 45](../../DEMO-SCENARIOS.md#s45)), which groups by resource type and stays as it is. Details and reasoning live in the [modelspec](modelspec.md); the [health model tutorial](../../HEALTH-MODEL-TUTORIAL.md) shows a smaller model like this one react to failures.
 
@@ -24,9 +24,9 @@ The lab also has endpoints that fail or slow down on purpose (`/api/explode`, `/
 
 ```mermaid
 flowchart TB
-    subgraph M_LAB["Azure Monitor Lab user-flow health model"]
+    subgraph M_LAB["Azure Observability Lab user-flow health model"]
         direction TB
-        ROOT["Azure Monitor Lab"]:::model
+        ROOT["Azure Observability Lab"]:::model
 
         OPERATE["Operate the lab<br/>Health target: 99.5%<br/>Alert when unhealthy"]:::journey
         SHOP["Show the shop app live<br/>Health target: 99.5%<br/>Alert when degraded or unhealthy"]:::journey
@@ -105,10 +105,10 @@ Read top to bottom: what presenters do, the parts of the lab that make it work, 
 
 | If this happens | The model shows | Alert |
 |---|---|---|
-| `break-the-lab.ps1`: VMs stopped, a demo container crash-loops, `/api/explode` flooded | Kubernetes workloads and Show live infrastructure data turn **Unhealthy**, Virtual machines **Unhealthy** (limited impact), Azure Monitor Lab **Unhealthy**. Show the shop app live stays **Healthy**: the flood only hits the endpoint that fails on purpose | Infrastructure data alert fires |
+| `break-the-lab.ps1`: VMs stopped, a demo container crash-loops, `/api/explode` flooded | Kubernetes workloads and Show live infrastructure data turn **Unhealthy**, Virtual machines **Unhealthy** (limited impact), Azure Observability Lab **Unhealthy**. Show the shop app live stays **Healthy**: the flood only hits the endpoint that fails on purpose | Infrastructure data alert fires |
 | `stop-the-lab.ps1`: web app, cluster and VMs stopped | Control Center turns **Unhealthy** (the test visitor can't load it), then Log pipeline and Metrics pipeline once their data stops. Show the shop app live has nothing to measure while the shop is off and stays **Healthy** or **Unknown**: no traffic is not a fault | Operate the lab and Show live infrastructure data alerts fire |
-| Lab operations job fails | Lab operations turns **Unhealthy**; Operate the lab and Azure Monitor Lab only **Degraded** | None |
-| Test shopper apps stop | Test shoppers turns **Unhealthy**; Show the shop app live and Azure Monitor Lab turn **Unhealthy** | Shop alert fires |
+| Lab operations job fails | Lab operations turns **Unhealthy**; Operate the lab and Azure Observability Lab only **Degraded** | None |
+| Test shopper apps stop | Test shoppers turns **Unhealthy**; Show the shop app live and Azure Observability Lab turn **Unhealthy** | Shop alert fires |
 | Nobody shops, or the VMs stay off after the nightly shutdown | Shop API reads **Unknown** or **Healthy**. The VM heartbeat signal reads **Unknown** after 2 hours without data, not Healthy; recent heartbeat losses still use the fault thresholds | No alert from Unknown alone |
 
 ## Assumptions

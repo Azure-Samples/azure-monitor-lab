@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "11565308501765550638"
+      "templateHash": "2034349866292060629"
     }
   },
   "parameters": {
@@ -2001,7 +2001,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "3365959346851828683"
+              "templateHash": "6453741939760409277"
             }
           },
           "parameters": {
@@ -2019,7 +2019,7 @@
             }
           },
           "variables": {
-            "category": "AzureMonitorDemoLab",
+            "category": "AzureObservabilityLab",
             "queries": [
               {
                 "name": "vminsights-cpu-top10",
@@ -2221,7 +2221,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "8417347969909841290"
+              "templateHash": "5587705691296943424"
             }
           },
           "parameters": {
@@ -2239,7 +2239,7 @@
             }
           },
           "variables": {
-            "category": "AzureMonitorDemoLab"
+            "category": "AzureObservabilityLab"
           },
           "resources": [
             {
@@ -2445,7 +2445,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "14176808247918997337"
+              "templateHash": "7333412264862453756"
             }
           },
           "parameters": {
@@ -2502,7 +2502,7 @@
                 {
                   "type": 1,
                   "content": {
-                    "json": "## 🚦 Azure Monitor Lab — Health Dashboard\n\nOne-glance overview of every resource in the demo lab.\n\n🟢 Healthy — 🟠 Warning — 🔴 Critical"
+                    "json": "## 🚦 Azure Observability Lab — Health Dashboard\n\nOne-glance overview of every resource in the demo lab.\n\n🟢 Healthy — 🟠 Warning — 🔴 Critical"
                   },
                   "name": "header"
                 },
@@ -2839,7 +2839,7 @@
               "tags": "[parameters('tags')]",
               "kind": "shared",
               "properties": {
-                "displayName": "Azure Monitor Lab — Health Dashboard",
+                "displayName": "Azure Observability Lab — Health Dashboard",
                 "description": "Comprehensive health dashboard with traffic lights, infrastructure trends, application performance, and platform monitoring.",
                 "serializedData": "[string(variables('workbookContent'))]",
                 "category": "workbook",
@@ -2898,7 +2898,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "13191580257433608855"
+              "templateHash": "17758724334579397355"
             }
           },
           "parameters": {
@@ -3027,7 +3027,7 @@
               "tags": "[parameters('tags')]",
               "kind": "shared",
               "properties": {
-                "displayName": "💰 Azure Monitor Lab — Central LAW ingestion volume",
+                "displayName": "💰 Azure Observability Lab — Central LAW ingestion volume",
                 "serializedData": "[string(variables('workbookContent'))]",
                 "category": "workbook",
                 "sourceId": "[parameters('centralLawId')]",

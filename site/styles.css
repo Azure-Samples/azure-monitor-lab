@@ -166,6 +166,7 @@ h1 em{font-style:normal;color:#0078d4}
 .filters,.catalog-panel,.detail-panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 4px 20px #2c4f7510}
 .filters{padding:22px 12px}.filter-heading{display:block;padding:0 10px;font:700 10px "Space Grotesk",sans-serif;letter-spacing:.12em;color:#8b9aaa;margin-bottom:13px}
 .lane-filters{display:grid;gap:4px}
+.mark-health{background:#008577}
 .filter-button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;border:0;border-radius:7px;padding:10px;color:#5d7085;background:transparent;font-size:12px;font-weight:600;line-height:1.25}
 .filter-button:hover{background:#f0f6ff}.filter-button.active{background:#e5f0ff;color:#0067b8}
 .filter-mark{width:7px;height:7px;flex:none;border-radius:50%}.mark-all{background:#0078d4}.mark-workloads{background:#258fad}.mark-collection{background:#268dc1}.mark-backplane{background:#637cc6}.mark-response{background:#8c76c2}.mark-fabric{background:#d765aa}

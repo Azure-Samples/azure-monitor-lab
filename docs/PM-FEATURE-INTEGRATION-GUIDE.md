@@ -1,6 +1,6 @@
 # Product Manager Guide: Integrate a Feature into the Lab
 
-This guide is for Microsoft product managers who want customers to experience a new Azure feature in the Azure Monitor Lab without completing a separate, potentially complex setup.
+This guide is for Microsoft product managers who want customers to experience a new Azure feature in the Azure Observability Lab without completing a separate, potentially complex setup.
 
 The intended outcome is that a customer deploys the lab through any supported deployment option and receives a working, documented, cost-aware feature in a realistic environment with traffic and telemetry.
 

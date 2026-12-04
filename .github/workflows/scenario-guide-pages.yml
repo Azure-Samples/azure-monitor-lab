@@ -10,7 +10,7 @@ on:
       - 'docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md'
       - 'docs/DEMO-SCENARIOS.md'
       - 'docs/architecture-overview-sre.svg'
-      - 'docs/azure-monitor-lab-logo.svg'
+      - 'docs/azure-observability-lab-logo.svg'
       - 'docs/icons/**'
       - '.github/workflows/scenario-guide-pages.yml'
   push:
@@ -23,7 +23,7 @@ on:
       - 'docs/DEPLOY-TERRAFORM-STEP-BY-STEP.md'
       - 'docs/DEMO-SCENARIOS.md'
       - 'docs/architecture-overview-sre.svg'
-      - 'docs/azure-monitor-lab-logo.svg'
+      - 'docs/azure-observability-lab-logo.svg'
       - 'docs/icons/**'
       - '.github/workflows/scenario-guide-pages.yml'
   workflow_dispatch:

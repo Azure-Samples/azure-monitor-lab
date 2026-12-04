@@ -1,4 +1,4 @@
-# Health model modelspec: Azure Monitor Lab user flows (M_LAB)
+# Health model modelspec: Azure Observability Lab user flows (M_LAB)
 
 Working document for the lab's user-flow health model. The readable summary is [plan.md](plan.md). Card positions are calculated from the relationships by [infra/modules/health-model-layout.bicep](../../../infra/modules/health-model-layout.bicep). Implemented by [infra/healthmodel-lab/main.bicep](../../../infra/healthmodel-lab/main.bicep), deployed with `scripts/deploy-lab-healthmodel.ps1`.
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Azure Monitor Lab — central per-user config",
+  "title": "Azure Observability Lab — central per-user config",
   "description": "Copy this file to lab.config.json (gitignored). Fill in basicConfiguration for a default deployment; advancedConfiguration groups optional stages, compute sizing, monitoring, access, and automation. Then run scripts/deploy.ps1, or scripts/sync-config.ps1 to generate the deployment inputs without deploying. Existing flat configs remain supported.",
   "basicConfiguration": {
     "subscriptionId": "<YOUR-SUBSCRIPTION-ID>",

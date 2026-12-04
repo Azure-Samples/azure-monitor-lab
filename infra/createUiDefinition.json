@@ -6,7 +6,7 @@
     "config": {
       "isWizard": false,
       "basics": {
-        "description": "**Azure Monitor Lab** — full portal deployment. Pick a **Resource group** and **Region**, then step through the tabs to tune workloads, monitoring, and optional stages. Sensible defaults are pre-filled; optional integrations not shown here use their template defaults.",
+        "description": "**Azure Observability Lab** — full portal deployment. Pick a **Resource group** and **Region**, then step through the tabs to tune workloads, monitoring, and optional stages. Sensible defaults are pre-filled; optional integrations not shown here use their template defaults.",
         "resourceGroup": {
           "allowExisting": true,
           "constraints": {

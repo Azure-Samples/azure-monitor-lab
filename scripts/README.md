@@ -1,4 +1,4 @@
-# Azure Monitor Lab Scripts
+# Azure Observability Lab Scripts
 
 These PowerShell scripts are run from the repository root after cloning:
 
