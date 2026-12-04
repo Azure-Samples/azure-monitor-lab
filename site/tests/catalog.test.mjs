@@ -28,7 +28,7 @@ test('every documented scenario is addressable and classified', () => {
   for (const [id, scenario] of catalog.entries()) {
     assert.equal(scenario.id, id);
     assert.ok(scenario.title);
-    assert.ok(['workloads', 'collection', 'backplane', 'response', 'fabric'].includes(scenario.lane));
+    assert.ok(['workloads', 'collection', 'backplane', 'response', 'health', 'fabric'].includes(scenario.lane));
     assert.match(source, new RegExp(`<a id="s${id}"></a>`));
   }
   assert.equal(catalog.find(({ id }) => id === 74).stage, 'Fabric stage');
@@ -62,6 +62,13 @@ const [readme, bicep, terraform, html, costGuide] = await Promise.all([
 ]);
 const commands = createDeploymentCommands(readme, bicep, terraform);
 const lifecycle = createLifecycleContent(readme, costGuide);
+test('Azure Health Model has a dedicated lane for workload health, SLIs, and user flows', () => {
+  assert.deepEqual(catalog.filter(({ lane }) => lane === 'health').map(({ id }) => id), [45, 46, 81]);
+  assert.match(html, /data-lane="health" aria-pressed="false"[^>]*>[\s\S]*?Azure Health Model<\/button>/);
+  const architecture = html.match(/<section class="architecture-section"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(architecture);
+  assert.doesNotMatch(architecture, /preview/i);
+});
 const decode = (value) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => ({
   amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'"
 })[entity]);

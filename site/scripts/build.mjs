@@ -8,6 +8,7 @@ const source = path.join(root, 'docs', 'DEMO-SCENARIOS.md');
 
 const laneForCategory = (category) => {
   if (category.includes('Fabric')) return 'fabric';
+  if (category.includes('Health Models')) return 'health';
   if (/App Service|AKS|Azure VMs|VMSS|Networking|Platform resources|customer PaaS|customer dependencies|GenAI observability/i.test(category)) return 'workloads';
   if (/Cost & data routing|Platform foundations/i.test(category)) return 'backplane';
   if (/Control Center|GitHub Copilot CLI/i.test(category)) return 'collection';
