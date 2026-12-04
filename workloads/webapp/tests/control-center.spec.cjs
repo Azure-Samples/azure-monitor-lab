@@ -161,7 +161,7 @@ for (const width of [1440, 390, 320]) {
     await prepare(page);
     await page.evaluate(() => document.fonts.ready);
     if (width <= 760) {
-      await page.locator('[data-action="health"]').scrollIntoViewIfNeeded();
+      await page.locator('[data-action="health"]').evaluate(action => action.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await expect.poll(() => page.evaluate(() => {
         const action = document.querySelector('[data-action="health"]').getBoundingClientRect();
         return action.top >= 0 && action.bottom <= document.querySelector('.mobile-feedback').getBoundingClientRect().top;
