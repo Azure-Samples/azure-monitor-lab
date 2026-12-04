@@ -257,9 +257,14 @@ test('deployment tiles control separate command panels with only the portal init
 });
 
 test('header embeds the official SVG so the wordmark can override its dark-mode fill', async () => {
-  const logo = await readFile(new URL('../../docs/azure-monitor-lab-logo.svg', import.meta.url), 'utf8');
+  const logo = await readFile(new URL('../../docs/azure-observability-lab-logo.svg', import.meta.url), 'utf8');
   assert.ok(html.includes(logo.replace('<svg ', '<svg class="brand-logo" ')));
   assert.doesNotMatch(html, /<img class="brand-logo"/);
+  assert.match(html, /<title>Azure Observability Lab/);
+  assert.match(logo, /<title id="logo-title">Azure Observability Lab<\/title>/);
+  assert.match(logo, />Observability<\/text>/);
+  assert.doesNotMatch(html, /Azure Monitor Lab|>Azure Monitor<\/text>/);
+  assert.equal(await readFile(new URL('../../_site/assets/logo.svg', import.meta.url), 'utf8'), logo);
 });
 
 test('animated hero has an accessible pause control outside its decorative content', () => {

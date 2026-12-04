@@ -25,7 +25,7 @@ resource workflow 'Microsoft.Logic/workflows@2019-05-01' = {
   name: '${capacityName}-auto-suspend'
   location: location
   tags: {
-    purpose: 'Azure Monitor Lab opt-in daily Fabric suspension'
+    purpose: 'Azure Observability Lab opt-in daily Fabric suspension'
   }
   identity: {
     type: 'SystemAssigned'

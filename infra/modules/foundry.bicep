@@ -90,7 +90,7 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
   location: location
   identity: { type: 'SystemAssigned' }
   properties: {
-    displayName: 'Azure Monitor Lab — AI'
+    displayName: 'Azure Observability Lab — AI'
     description: 'GenAI workload generating token/trace/cost telemetry for the observability lab.'
   }
   // Account allows only one write at a time — order the project after all deployments.

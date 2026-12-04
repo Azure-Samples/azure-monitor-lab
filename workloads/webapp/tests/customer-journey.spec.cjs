@@ -40,6 +40,13 @@ test('customer journey emits a six-step flow with optional agent support', async
 });
 
 test('customer routes support direct navigation and browser history', async ({ page }) => {
+  for (const route of ['/customer/cart', '/customer/product/agent-operations']) {
+    await page.goto(`${route}?user=demo-user-route`);
+    const logo = page.getByRole('img', { name: 'Azure Observability Lab', exact: true });
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveJSProperty('complete', true);
+    expect(await logo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  }
   await page.goto('/customer/cart?user=demo-user-route');
   await expect(page.getByRole('heading', { name: 'Your package is ready' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue to checkout' }).click();
@@ -68,9 +75,9 @@ for (const width of [1440, 390, 320]) {
   test(`customer journey fits at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width > 720 ? 900 : 740 });
     await page.goto('/customer/?user=demo-user-layout');
-    await expect(page).toHaveTitle('Azure Monitor Lab | Customer App');
-    await expect(page.getByRole('heading', { name: 'Azure Monitor Lab', exact: true })).toBeVisible();
-    const logo = page.getByRole('img', { name: 'Azure Monitor Lab', exact: true });
+    await expect(page).toHaveTitle('Azure Observability Lab | Customer App');
+    await expect(page.getByRole('heading', { name: 'Azure Observability Lab', exact: true })).toBeVisible();
+    const logo = page.getByRole('img', { name: 'Azure Observability Lab', exact: true });
     await expect(logo).toBeVisible();
     expect(await logo.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

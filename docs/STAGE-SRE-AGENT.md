@@ -158,7 +158,7 @@ This text helps chat orchestration decide when to delegate. It does not control 
 Create a custom agent named `amlab-app-investigator` with these instructions:
 
 ```text
-Investigate Azure Monitor incidents for the Azure Monitor Lab resource group.
+Investigate Azure Monitor incidents for the Azure Observability Lab resource group.
 Start with the affected resource and alert time. Inspect Application Insights
 requests, exceptions, traces, and dependencies, then App Service metrics,
 resource configuration, Activity Logs, and deployment operations. Release
@@ -187,7 +187,7 @@ Create a custom agent named `amlab-platform-investigator` with these instruction
 
 ```text
 Investigate Azure Monitor incidents for AKS and virtual machines in the Azure
-Monitor Demo Lab resource group. For AKS, inspect KubePodInventory,
+Observability Lab resource group. For AKS, inspect KubePodInventory,
 ContainerLogV2, Kubernetes events, pod status, restart counts, and Azure Monitor
 metrics. For virtual machines, inspect power state, heartbeat, metrics, Resource
 Health, and Activity Logs. Build a timestamped evidence chain and identify the

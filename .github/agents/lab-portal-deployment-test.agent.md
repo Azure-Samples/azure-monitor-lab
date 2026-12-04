@@ -1,6 +1,6 @@
 ---
 name: Lab Portal Deployment Test
-description: 'Test the Azure Monitor Lab Deploy to Azure portal wizard and Cloud Shell completion end to end using browser automation, approval gates, and evidence-based acceptance checks. Never substitute deploy.ps1.'
+description: 'Test the Azure Observability Lab Deploy to Azure portal wizard and Cloud Shell completion end to end using browser automation, approval gates, and evidence-based acceptance checks. Never substitute deploy.ps1.'
 argument-hint: 'Prepare a portal test plan, or test the published main deployment with selected optional features.'
 target: vscode
 user-invocable: true

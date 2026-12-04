@@ -13,7 +13,7 @@ resource centralLaw 'Microsoft.OperationalInsights/workspaces@2023-09-01' existi
   name: centralLawName
 }
 
-var category = 'AzureMonitorDemoLab'
+var category = 'AzureObservabilityLab'
 
 // ---------------------------------------------------------------------------------
 // Function 1 — vmHealth(): traffic-light status for all VMs

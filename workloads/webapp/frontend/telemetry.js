@@ -60,7 +60,7 @@ export async function initializeBrowserTelemetry(options = {}) {
       client.setAuthenticatedUserContext(options.userId, undefined, false);
     }
     client.trackPageView({
-      name: options.pageName ?? 'Azure Monitor Lab Control Center',
+      name: options.pageName ?? 'Azure Observability Lab Control Center',
       properties: sharedProperties
     });
     return true;

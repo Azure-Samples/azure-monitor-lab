@@ -29,7 +29,7 @@ spec:
             - containerPort: 80
           env:
             - name: TITLE
-              value: "Azure Monitor Lab"
+              value: "Azure Observability Lab"
           resources:
             requests:
               cpu: "50m"

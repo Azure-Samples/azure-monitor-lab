@@ -92,7 +92,7 @@ test('Control Center presents two documentation entry points and valid contextua
   const operations = [];
   page.on('request', request => { if (request.method() === 'POST') operations.push(request.url()); });
   await prepare(page);
-  await expect(page).toHaveTitle('Azure Monitor Lab Control Center');
+  await expect(page).toHaveTitle('Azure Observability Lab Control Center');
   await expect(page.getByRole('tab', { name: 'Traffic & Faults', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('link', { name: 'Guide', exact: true })).toHaveAttribute('href', `${docsUrl}LAB-CONTROL-CENTER.md`);
   await expect(page.getByRole('link', { name: 'Scenarios', exact: true })).toHaveAttribute('href', `${docsUrl}DEMO-SCENARIOS.md`);

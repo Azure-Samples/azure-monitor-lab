@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 180" role="img" aria-labelledby="logo-title logo-description">
-  <title id="logo-title">Azure Monitor Lab</title>
-  <desc id="logo-description">Azure Monitor Lab logo with a telemetry signal and connected observability nodes.</desc>
+  <title id="logo-title">Azure Observability Lab</title>
+  <desc id="logo-description">Azure Observability Lab logo with a telemetry signal and connected observability nodes.</desc>
   <defs>
     <linearGradient id="ring-gradient" x1="25" y1="25" x2="155" y2="155" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#50E6FF"/>
@@ -24,9 +24,11 @@
   <circle cx="111" cy="86" r="7" fill="#50E6FF"/>
   <circle cx="90" cy="90" r="5" fill="#FFFFFF"/>
 
-  <text class="wordmark" x="184" y="108" font-family="Segoe UI, Helvetica, Arial, sans-serif"
-        font-size="50" font-weight="650" letter-spacing="-1">Azure Monitor</text>
-  <rect x="551" y="62" width="132" height="60" rx="15" fill="#0078D4"/>
-  <text x="617" y="104" fill="#FFFFFF" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+  <text class="wordmark" x="184" y="75" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="32" font-weight="650">Azure</text>
+  <text class="wordmark" x="184" y="125" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="48" font-weight="650" letter-spacing="-1">Observability</text>
+  <rect x="575" y="62" width="132" height="60" rx="15" fill="#0078D4"/>
+  <text x="641" y="104" fill="#FFFFFF" font-family="Segoe UI, Helvetica, Arial, sans-serif"
         font-size="30" font-weight="700" letter-spacing="5" text-anchor="middle">LAB</text>
 </svg>

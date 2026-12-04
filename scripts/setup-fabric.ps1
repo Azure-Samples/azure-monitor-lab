@@ -108,8 +108,11 @@ function Resolve-FabricWorkspaceName {
   if (-not [string]::IsNullOrWhiteSpace($ConfiguredName)) { return $ConfiguredName }
   $scope = "/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroup".ToLowerInvariant()
   $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($scope))).ToLowerInvariant().Substring(0, 12)
-  $scopedName = "Azure Monitor Demo Lab - $hash"
+  $scopedName = "Azure Observability Lab - $hash"
   if (Get-CollectionItem -Path workspaces -DisplayName $scopedName) { return $scopedName }
+
+  $legacyScopedName = "Azure Monitor Demo Lab - $hash"
+  if (Get-CollectionItem -Path workspaces -DisplayName $legacyScopedName) { return $legacyScopedName }
 
   $legacy = Get-CollectionItem -Path workspaces -DisplayName 'Azure Monitor Demo Lab'
   if ($legacy -and -not $legacy.capacityId) {
@@ -584,7 +587,7 @@ $workspace = Ensure-FabricItem `
   -DisplayName $WorkspaceName `
   -CreateBody @{
     displayName = $WorkspaceName
-    description = 'Real-Time Intelligence scenarios for the Azure Monitor Demo Lab.'
+    description = 'Real-Time Intelligence scenarios for Azure Observability Lab.'
     capacityId = $fabricCapacity.id
   }
 if (-not $workspace.capacityId) {

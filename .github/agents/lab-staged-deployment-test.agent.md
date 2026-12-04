@@ -1,6 +1,6 @@
 ---
 name: Lab Staged Deployment Test
-description: 'Test Azure Monitor Lab staged Bicep or Terraform deployments progressively, including per-stage previews, completion scripts, telemetry, optional integrations, and safe cleanup. Never substitute deploy.ps1.'
+description: 'Test Azure Observability Lab staged Bicep or Terraform deployments progressively, including per-stage previews, completion scripts, telemetry, optional integrations, and safe cleanup. Never substitute deploy.ps1.'
 argument-hint: 'Prepare a staged Bicep test plan, or rehearse stages A-E with selected optional integrations; specify Terraform if required.'
 target: vscode
 user-invocable: true

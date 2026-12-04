@@ -1,8 +1,16 @@
 <h1 align="center">
-  <img src="docs/azure-monitor-lab-logo.svg" alt="Azure Monitor Lab" width="680">
+  <img src="docs/azure-observability-lab-logo.svg" alt="Azure Observability Lab" width="680">
 </h1>
 
 A self-contained demo centered on Azure Monitor, AI, Azure Copilot Observability Agent, and Azure SRE Agent, with optional Microsoft Sentinel and Microsoft Fabric Real-Time Intelligence scenarios. Everything runs from a single config file that stays out of git, so you can stand the whole thing up in your own subscription and tear it back down when you're finished.
+
+Azure Observability Lab is the new name for Azure Monitor Lab. Repository and
+GitHub Pages URLs, existing short links, resource names such as
+`rg-azure-monitor-lab`, and internal `amlab` identifiers remain unchanged for
+compatibility. Azure Monitor remains the name of the Azure service. Redeploy
+templates and republish the web app to update existing dashboards and UI;
+existing Fabric workspace/agent names and custom RBAC role names are preserved
+so setup and cleanup continue to find the same resources.
 
 - One primary resource group: Azure resources land in `rg-azure-monitor-lab`.
 - Three ways to deploy it: a [Deploy to Azure](#option-1-deploy-to-azure-portal-no-local-setup) portal wizard, a scripted one-shot deployment using PowerShell, or a five-stage core workshop with optional AI, SRE Agent, Observability Agent, and Fabric extensions.
@@ -30,7 +38,7 @@ Explore the [guided scenarios](docs/DEMO-SCENARIOS.md) for walkthroughs, queries
 
 The lab combines application, infrastructure, and AI workloads with Azure Monitor to demonstrate end-to-end observability, alerting, troubleshooting, and agent-assisted operations. See the [resource inventory](docs/REFERENCE.md#what-gets-deployed) for deployed components.
 
-[![Azure Monitor Lab architecture: operational telemetry and response, customer application, and optional Event Hubs to Fabric Real-Time Intelligence analytics](docs/architecture-overview-sre.svg)](docs/architecture.drawio)
+[![Azure Observability Lab architecture: operational telemetry and response, customer application, and optional Event Hubs to Fabric Real-Time Intelligence analytics](docs/architecture-overview-sre.svg)](docs/architecture.drawio)
 
 ## Prerequisites
 
@@ -227,7 +235,7 @@ Verify cleanup of any tenant-scoped items too; deleting the Azure resource group
 
 ## Support
 
-Azure Monitor Lab is not a production environment. It’s a safe place to experiment: deploy, explore, break things, learn, tear down, and repeat.
+Azure Observability Lab is not a production environment. It’s a safe place to experiment: deploy, explore, break things, learn, tear down, and repeat.
 
 ## Contributing & license
 

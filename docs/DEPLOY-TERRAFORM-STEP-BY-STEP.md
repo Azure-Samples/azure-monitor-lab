@@ -1,4 +1,4 @@
-# Azure Monitor Lab - Step-by-Step Deployment with Terraform
+# Azure Observability Lab - Step-by-Step Deployment with Terraform
 
 This guide is for customers standardizing on Terraform while still using this lab.
 
@@ -148,7 +148,7 @@ The Control Center requires Stage B. Its Foundry Playground also needs AI; its S
 8. Stage Fabric: capacity and tenant-scoped items exist, and the Eventstream ingests the Stage A Event Hub feed.
 9. Stage 80: completion publishes the Cafe, stores/retrieves an order, verifies actual request/dependency telemetry, and connects both models in Control Center > Health Model.
 
-For query validation, follow [Finding and running saved queries](DEMO-SCENARIOS.md#saved-queries): numbered queries live on the central workspace; Application Insights and AI queries require selecting the corresponding query pack in **Logs → Queries → ellipsis (`...`) → Select query packs** (or **Select query packs** / **0 selected** in Queries hub). To find the deployed dashboards, open [Azure Workbooks](https://portal.azure.com/#browse/microsoft.insights%2Fworkbooks) and filter to your lab subscription/resource group. The Traffic-Lights workbook's display title is **Azure Monitor Lab — Health Dashboard**.
+For query validation, follow [Finding and running saved queries](DEMO-SCENARIOS.md#saved-queries): numbered queries live on the central workspace; Application Insights and AI queries require selecting the corresponding query pack in **Logs → Queries → ellipsis (`...`) → Select query packs** (or **Select query packs** / **0 selected** in Queries hub). To find the deployed dashboards, open [Azure Workbooks](https://portal.azure.com/#browse/microsoft.insights%2Fworkbooks) and filter to your lab subscription/resource group. The Traffic-Lights workbook's display title is **Azure Observability Lab — Health Dashboard**.
 
 ## 5) Terraform scaffold (orchestrating staged ARM/Bicep)
 

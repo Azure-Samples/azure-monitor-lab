@@ -1,4 +1,4 @@
-# Azure Monitor Lab — Deployment Summary
+# Azure Observability Lab — Deployment Summary
 
 **Deployed:** _yyyy-mm-dd_
 **Subscription:** `<your-subscription-name>` (`<your-subscription-id>`)
@@ -36,7 +36,7 @@ This is the primary-resource inventory. Child resources, deployment records, pol
 | Action Group | `ag-amlab-email` → `<your-alert-email>` |
 | Alert processing rules | Maintenance, disabled low-severity, and conditional VM auto-shutdown suppression |
 | Control Center runner | Basic ACR, Container Apps environment/job, managed identity, diagnostics, custom roles, and scoped assignments |
-| Workbook | **Azure Monitor Lab — Traffic Lights** |
+| Workbook | **Azure Observability Lab — Traffic Lights** |
 
 > **Optional AI stage** (off by default) adds, in **Sweden Central**: a Microsoft Foundry account `ai<amlab><suffix>` + project `amlab-ai-proj`, `gpt-5-mini` / `text-embedding-3-small` / `gpt-5.4` / `model-router` deployments, `gen_ai.*` App Insights tracing, token anomaly + spike alerts, an AI FinOps query pack + workbook, and an AI tier in the workload health model.
 
@@ -46,7 +46,7 @@ The one-shot deployment also includes custom-log ingestion resources, workspace 
 
 ### Endpoints on the App Service (.NET 8 minimal API)
 
-- `GET /` — 200 "Hello from Azure Monitor Lab"
+- `GET /` — 200 "Hello from Azure Observability Lab"
 - `GET /healthz` — 200 "OK"
 - `GET /api/slow` — 200 after 1.5–3 s (slow-trace demo)
 - `GET /api/dep` — outbound HTTPS call → produces `AppDependencies`
@@ -71,7 +71,7 @@ The one-shot deployment also includes custom-log ingestion resources, workspace 
 - `amlab-diag-nsg` — Network Security Groups → central LAW
 - `amlab-diag-pip` — Public IP Addresses → central LAW
 
-## Saved KQL queries (central LAW → Logs → Saved searches, category `AzureMonitorDemoLab`)
+## Saved KQL queries (central LAW → Logs → Saved searches, category `AzureObservabilityLab`)
 
 12 queries including VM Insights top-CPU, Heartbeat, AKS pod restarts, App Service 5xx, **and 3 cross-workspace queries** that `workspace("law-amlab-appinsights").AppRequests` join with the central LAW.
 

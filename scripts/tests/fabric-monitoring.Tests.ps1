@@ -60,7 +60,7 @@ function Set-SavedContent($Item, $Content) {
   $fixture.Definitions[$Item.id].parts[0].payload = ConvertTo-InlineBase64 ($Content | ConvertTo-Json -Depth 15)
 }
 function Add-ExistingAgent {
-  $item = @{ id = 'existing-agent'; displayName = 'Azure Monitor Lab Operations Agent' }
+  $item = @{ id = 'existing-agent'; displayName = 'Azure Observability Lab Operations Agent' }
   $fixture.Agents = @($item)
   $fixture.Definitions[$item.id] = @{
     parts = @(@{ path = 'Configurations.json'; payloadType = 'InlineBase64'; payload = '' })
@@ -103,7 +103,8 @@ Write-Output 'PASS: missing/disabled monitoring requires manual setup, enabled s
 Reset-Fixture
 $result = Test-Agent
 if ($result.Status -ne 'ActionRequired' -or $result.Detail -notlike "*$databaseId*AzureDiagnosticsRaw*operator@example.com*" -or
-    $result.Detail -notlike '*Generate/review the playbook*' -or $fixture.Agents.Count) {
+    $result.Detail -notlike '*Generate/review the playbook*' -or
+    $result.Detail -notlike '*Azure Observability Lab Operations Agent*' -or $fixture.Agents.Count) {
   throw 'Missing agents must report the lab source, recipient and manual playbook steps, without submitting an empty playbook.'
 }
 Add-ExistingAgent
@@ -119,6 +120,10 @@ $payload = $fixture.Definitions['existing-agent'].parts[0].payload
   if ((Test-Agent).Status -ne 'Configured' -or $fixture.Definitions['existing-agent'].parts[0].payload -cne $payload) {
     throw 'Running agents must be recognized without overwriting existing configuration or stopping them.'
   }
+}
+$fixture.Agents[0].displayName = 'Azure Monitor Lab Operations Agent'
+if ((Test-Agent).Status -ne 'Configured' -or $fixture.Definitions['existing-agent'].parts[0].payload -cne $payload) {
+  throw 'Existing pre-rebrand agents must remain discoverable without changing their saved configuration.'
 }
 $saved.configuration.dataSources.labTelemetry.id = $workspaceId
 Set-SavedContent $fixture.Agents[0] $saved
