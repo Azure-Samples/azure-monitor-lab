@@ -73,7 +73,7 @@ function Invoke-Setup {
 try {
   Invoke-Setup
   $scopedName = $fixture.Selected
-  if ($scopedName -cne 'Azure Monitor Demo Lab - fe90e19d9198' -or $fixture.Created -ne 1) {
+  if ($scopedName -cne 'Azure Observability Lab - fe90e19d9198' -or $fixture.Created -ne 1) {
     throw 'An unconfigured lab must create one scope-specific workspace.'
   }
   $fixture.ResourceGroup = 'RG-LAB-ONE'
@@ -104,6 +104,16 @@ try {
   Invoke-Setup
   if ($fixture.Selected -ne $scopedName) { throw 'Blank example config must retain lab isolation.' }
   Remove-Item -LiteralPath $configPath
+
+  $legacyScopedName = 'Azure Monitor Demo Lab - fe90e19d9198'
+  $fixture.Workspaces = @(@{ id = 'existing'; displayName = $legacyScopedName; capacityId = 'lab-capacity' })
+  Invoke-Setup
+  if ($fixture.Created) { throw 'Rebranding must reuse the existing scoped workspace rather than create a duplicate.' }
+  Invoke-Setup -Options @{ Teardown = $true } -Expected ''
+  if ($fixture.Deleted -ne 1) { throw 'Teardown must still discover the pre-rebrand scoped workspace.' }
+  $fixture.Workspaces[0].capacityId = 'other-capacity'
+  Invoke-Setup -Expected '*refusing to reuse, move, modify or delete*'
+  if ($fixture.Created -or $fixture.Deleted) { throw 'Legacy scoped capacity conflicts must fail before mutations.' }
 
   $fixture.Workspaces = @(@{ id = 'existing'; displayName = 'Azure Monitor Demo Lab'; capacityId = 'other-capacity' })
   Invoke-Setup

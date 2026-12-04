@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0078d4">
-  <meta name="description" content="Deploy a connected Azure Monitor lab and explore monitoring, troubleshooting, and response across workloads, AI, and Fabric.">
-  <title>Azure Monitor Lab · Deploy, explore, learn</title>
+  <meta name="description" content="Deploy Azure Observability Lab and explore monitoring, troubleshooting, and response across workloads, AI agents, and Microsoft Fabric.">
+  <title>Azure Observability Lab · Deploy, explore, learn</title>
   <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
@@ -14,8 +14,8 @@
   <a class="skip-link" href="#explorer">Skip to scenarios</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="./" aria-label="Azure Monitor Lab manual home">
-        <img class="brand-logo" src="./assets/logo.svg" alt="Azure Monitor Lab" width="253" height="60">
+      <a class="brand" href="./" aria-label="Azure Observability Lab manual home">
+        <img class="brand-logo" src="./assets/logo.svg" alt="Azure Observability Lab" width="253" height="60">
         <small>Interactive field guide</small>
       </a>
       <nav class="top-nav" aria-label="Main navigation">
@@ -35,7 +35,7 @@
       <div>
         <p class="eyebrow"><span class="live-dot"></span> DEPLOY · EXPLORE · LEARN</p>
         <h1 id="hero-title">Your hands-on lab for <em>Azure observability.</em></h1>
-        <p class="hero-copy">Deploy a connected Azure Monitor environment, explore its architecture, and experiment with monitoring, troubleshooting, and response—from core workloads to optional AI and Fabric integrations.</p>
+        <p class="hero-copy">Deploy Azure Observability Lab, explore its connected architecture, and experiment with monitoring, troubleshooting, and response—from core workloads to optional AI and Fabric integrations.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="#architecture">Explore the architecture <span aria-hidden="true">↘</span></a>
           <a class="button button-outline" href="#deploy">Deploy your lab</a>
@@ -213,7 +213,7 @@
           </svg>
           <div class="azure-boundary" role="group" aria-labelledby="azure-scope-title">
             <div class="architecture-scope"><strong id="azure-scope-title">Azure resource group</strong><span>Core lab + optional stages · conceptual architecture, not live telemetry</span></div>
-            <div class="architecture-grid" aria-label="Azure Monitor Lab architecture">
+            <div class="architecture-grid" aria-label="Azure Observability Lab architecture">
           <div class="lane lane-workloads">
             <div class="lane-head"><span class="lane-number">01</span><h3>Workloads</h3><span class="lane-symbol" aria-hidden="true">◈</span></div>
             <p>Where the customer experience begins.</p>
@@ -251,7 +251,7 @@
               <a class="component" data-architecture-node="QUERY" href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/DEMO-SCENARIOS.md#saved-queries" target="_blank" rel="noopener noreferrer" aria-label="Log Analytics Query Pack: open saved-query documentation in a new tab"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/01085-icon-service-Log-Analytics-Query-Pack.svg" alt="" width="28" height="28"></span><span>Log Analytics Query Pack <small>Saved application &amp; AI KQL</small><span class="component-flags"><span class="component-flag">SETUP DOCS</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></a>
               <button type="button" class="component" data-architecture-node="AI" data-component="Application Insights" data-component-lane="all" data-scenarios="3,6,13,14,18,22,25,28,29,30,33,53,61,62,63,64,65,66,67,69,70"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Application_Insights.svg" alt="" width="28" height="28"></span><span>Application Insights <small>Requests, dependencies &amp; traces</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="AMW" data-component="Prometheus" data-component-lane="all" data-scenarios="2,4,31,32"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/MonitoringAccount.svg" alt="" width="28" height="28"></span><span>Azure Monitor workspace <small>Managed Prometheus metrics</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
-              <button type="button" class="component" data-architecture-node="OAMW" data-component="Observability Agent workspace" data-component-lane="all" data-scenarios="61,62,63,64,65,66,67,69"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/MonitoringAccount.svg" alt="" width="28" height="28"></span><span>Dedicated Monitor workspace <small>Observability Agent issues</small><span class="component-flags"><span class="component-flag">OPTIONAL</span><span class="component-flag">PREVIEW</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
+              <button type="button" class="component" data-architecture-node="OAMW" data-component="Observability Agent workspace" data-component-lane="all" data-scenarios="61,62,63,64,65,66,67,69"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/MonitoringAccount.svg" alt="" width="28" height="28"></span><span>Dedicated Monitor workspace <small>Observability Agent issues</small><span class="component-flags"><span class="component-flag">OPTIONAL</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="PLAT" data-component="Storage, Event Hub & Key Vault" data-component-lane="all" data-scenarios="35,36,39,40,74"><span class="component-icon component-icon-stack" aria-hidden="true"><img src="./assets/icons/azure/Storage_Accounts.svg" alt="" width="16" height="16"><img src="./assets/icons/azure/Event_Hubs.svg" alt="" width="16" height="16"><img src="./assets/icons/azure/Key_Vaults.svg" alt="" width="16" height="16"></span><span>Storage · Event Hub · Key Vault <small>Platform logs, export &amp; secrets</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
             </div>
           </div>
@@ -262,11 +262,11 @@
               <button type="button" class="component" data-architecture-node="GRAF" data-component="Grafana" data-component-lane="all" data-scenarios="4,32"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/02905-icon-service-Azure-Managed-Grafana.svg" alt="" width="28" height="28"></span><span>Managed Grafana <small>Prometheus dashboards &amp; alerts</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="WB" data-component="Workbook" data-component-lane="all" data-scenarios="1,8,26,36,42,53"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Workbooks.svg" alt="" width="28" height="28"></span><span>Workbooks <small>Traffic Lights · Cost · AI FinOps</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="AG" data-component="Alerts" data-component-lane="all" data-scenarios="7,12,17,23,31,53,55,58,64"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Alerts.svg" alt="" width="28" height="28"></span><span>Action Group &amp; alerts <small>AMBA, notifications &amp; token spikes</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
-              <button type="button" class="component" data-architecture-node="OBS" data-component="Observability Agent" data-component-lane="all" data-scenarios="61,62,63,64,65,66,67,69"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/ObservabilityAgent.svg" alt="" width="28" height="28"></span><span>Observability Agent <small>Correlation &amp; investigation</small><span class="component-flags"><span class="component-flag">OPTIONAL</span><span class="component-flag">PREVIEW</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
+              <button type="button" class="component" data-architecture-node="OBS" data-component="Observability Agent" data-component-lane="all" data-scenarios="61,62,63,64,65,66,67,69"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/ObservabilityAgent.svg" alt="" width="28" height="28"></span><span>Observability Agent <small>Correlation &amp; investigation</small><span class="component-flags"><span class="component-flag">OPTIONAL</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="SRE" data-component="SRE Agent" data-component-lane="all" data-scenarios="54,55,56,57,58,59,71"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/SreAgent.svg" alt="" width="28" height="28"></span><span>Azure SRE Agent <small>Incident response &amp; recovery</small><span class="component-flags"><span class="component-flag">OPTIONAL</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="LOGIC" data-component="Logic App" data-component-lane="all" data-scenarios="15,38"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Logic_Apps.svg" alt="" width="28" height="28"></span><span>Logic App <small>Automated mitigation workflows</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="SENT" data-component="Sentinel" data-component-lane="all" data-scenarios="43"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Azure_Sentinel.svg" alt="" width="28" height="28"></span><span>Microsoft Sentinel <small>Security analytics &amp; investigation</small><span class="component-flags"><span class="component-flag">OPTIONAL</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
-              <button type="button" class="component" data-architecture-node="HEALTH" data-component="Health Model" data-component-lane="all" data-scenarios="45,46,81"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/03528-icon-service-Monitor-Health-Models.svg" alt="" width="28" height="28"></span><span>Health Models <small>Workload health &amp; user-flow impact</small><span class="component-flags"><span class="component-flag">PREVIEW</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
+              <button type="button" class="component" data-architecture-node="HEALTH" data-component="Azure Health Model" data-component-lane="health" data-scenarios="45,46,81"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/03528-icon-service-Monitor-Health-Models.svg" alt="" width="28" height="28"></span><span>Azure Health Model <small>Workload health &amp; user-flow impact</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <button type="button" class="component" data-architecture-node="COPILOT" data-component="GitHub Copilot CLI" data-component-lane="all" data-scenarios="68,71,72"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/github/GitHubCopilotCLI.png" alt="" width="28" height="28"></span><span>GitHub Copilot CLI <small>Guided, evidence-led investigation</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
             </div>
           </div>
@@ -283,12 +283,12 @@
               <button type="button" class="component" data-architecture-node="RTD" data-component="Real-Time Dashboard" data-component-lane="fabric" data-scenarios="76,77"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/fabric/real_time_dashboard_24_item.svg" alt="" width="24" height="24"></span><span>Real-Time Dashboard <small>Guided portal setup</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
             </div>
             <div class="fabric-mirroring">
-              <button type="button" class="component" data-architecture-node="DELTA" data-component="Mirrored Azure Monitor" data-component-lane="fabric" data-scenarios="80"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Fabric.png" alt="" width="28" height="28"></span><span>Mirrored Azure Monitor <small>Delta Lake · read-only shortcuts</small><span class="component-flags"><span class="component-flag">PREVIEW</span></span></span><span class="component-arrow" aria-hidden="true">↗</span></button>
+              <button type="button" class="component" data-architecture-node="DELTA" data-component="Mirrored Azure Monitor" data-component-lane="fabric" data-scenarios="80"><span class="component-icon" aria-hidden="true"><img src="./assets/icons/azure/Fabric.png" alt="" width="28" height="28"></span><span>Mirrored Azure Monitor <small>Delta Lake · read-only shortcuts</small></span><span class="component-arrow" aria-hidden="true">↗</span></button>
               <p class="mirroring-note">Read-only OneLake shortcuts expose Azure Monitor Delta data to Fabric. <strong>Data stays in Azure Monitor storage; no data copy is created.</strong></p>
             </div>
           </div>
         </div>
-        <div class="architecture-legend"><span><i aria-hidden="true"></i>Telemetry &amp; response</span><span><i class="legend-mirrored" aria-hidden="true"></i>Read-only mirroring (preview)</span><span><i class="legend-operation" aria-hidden="true"></i>Approved lab operation</span><span>Hover or focus a card to highlight its connections on desktop.</span></div>
+        <div class="architecture-legend"><span><i aria-hidden="true"></i>Telemetry &amp; response</span><span><i class="legend-mirrored" aria-hidden="true"></i>Read-only mirroring</span><span><i class="legend-operation" aria-hidden="true"></i>Approved lab operation</span><span>Hover or focus a card to highlight its connections on desktop.</span></div>
         <details class="architecture-flow-guide">
           <summary>How the signals connect</summary>
           <ul>
@@ -296,7 +296,7 @@
             <li>Network flow logs reach platform storage. Policy onboards diagnostics; application and GenAI telemetry reaches Application Insights and its separate Log Analytics workspace.</li>
             <li>Logs feed query packs, Workbooks, alerts, Sentinel, Health Models and Copilot investigations. Prometheus feeds Grafana; alerts connect to Observability Agent, SRE Agent and Logic App response.</li>
             <li>The Control Center approves lab operations; a digest-pinned image in ACR runs through the independent Container Apps Job.</li>
-            <li>Event Hubs feeds Fabric Eventstream → Eventhouse → Real-Time Dashboard. A separate preview route exposes Azure Monitor Delta data through read-only shortcuts to Eventhouse, without copying it.</li>
+            <li>Event Hubs feeds Fabric Eventstream → Eventhouse → Real-Time Dashboard. A separate route exposes Azure Monitor Delta data through read-only shortcuts to Eventhouse, without copying it.</li>
           </ul>
         </details>
       </div>
@@ -316,6 +316,7 @@
             <button type="button" class="filter-button" data-lane="collection" aria-pressed="false"><span class="filter-mark mark-collection"></span>Collection &amp; operations</button>
             <button type="button" class="filter-button" data-lane="backplane" aria-pressed="false"><span class="filter-mark mark-backplane"></span>Telemetry backplane</button>
             <button type="button" class="filter-button" data-lane="response" aria-pressed="false"><span class="filter-mark mark-response"></span>Consumption &amp; response</button>
+            <button type="button" class="filter-button" data-lane="health" aria-pressed="false"><span class="filter-mark mark-health"></span>Azure Health Model</button>
             <button type="button" class="filter-button" data-lane="fabric" aria-pressed="false"><span class="filter-mark mark-fabric"></span>Microsoft Fabric <span class="optional-mini">OPT</span></button>
           </div>
           <div class="filter-divider"></div>
@@ -338,6 +339,6 @@
       </div>
     </section>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><span>Azure Monitor Lab <span class="footer-sep">/</span> Learn by exploring.</span><div><a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/README.md" target="_blank" rel="noopener noreferrer">Repository ↗</a><a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/COST-GUIDE.md" target="_blank" rel="noopener noreferrer">Cost &amp; cleanup ↗</a></div></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><span>Azure Observability Lab <span class="footer-sep">/</span> Learn by exploring.</span><div><a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/README.md" target="_blank" rel="noopener noreferrer">Repository ↗</a><a href="https://github.com/Azure-Samples/azure-monitor-lab/blob/main/docs/COST-GUIDE.md" target="_blank" rel="noopener noreferrer">Cost &amp; cleanup ↗</a></div></div></footer>
 </body>
 </html>

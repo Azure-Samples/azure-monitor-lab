@@ -143,7 +143,7 @@ resource workbook 'Microsoft.Insights/workbooks@2023-06-01' = {
   tags: tags
   kind: 'shared'
   properties: {
-    displayName: '💰 Azure Monitor Lab — Central LAW ingestion volume'
+    displayName: '💰 Azure Observability Lab — Central LAW ingestion volume'
     serializedData: string(workbookContent)
     category: 'workbook'
     sourceId: centralLawId

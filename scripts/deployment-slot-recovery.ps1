@@ -23,7 +23,7 @@ function Invoke-LabDeploymentCommand {
       [pscustomobject]@{ Kind = 'Exit'; Code = $LASTEXITCODE }
     } -ArgumentList $Arguments, $PWD.Path
     do {
-      Write-Progress -Id 73 -Activity 'Azure Monitor Lab | Infrastructure deployment' `
+      Write-Progress -Id 73 -Activity 'Azure Observability Lab | Infrastructure deployment' `
         -Status "$($frames[$frame % $frames.Count]) Running | elapsed $($elapsed.Elapsed.ToString('hh\:mm\:ss'))" `
         -CurrentOperation $DeploymentName
       $frame++
@@ -46,7 +46,7 @@ function Invoke-LabDeploymentCommand {
     $color = if ($exitCode -eq 0) { 'Green' } else { 'Red' }
     Write-Host "  [$label] $DeploymentName | elapsed $($elapsed.Elapsed.ToString('hh\:mm\:ss'))" -ForegroundColor $color
   } finally {
-    Write-Progress -Id 73 -Activity 'Azure Monitor Lab | Infrastructure deployment' -Completed
+    Write-Progress -Id 73 -Activity 'Azure Observability Lab | Infrastructure deployment' -Completed
     $elapsed.Stop()
     if ($job) {
       if ($job.State -in @('Running', 'NotStarted')) { Stop-Job -Job $job }

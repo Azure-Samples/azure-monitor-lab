@@ -78,9 +78,9 @@ Workspace selection is identical in local, Cloud Shell and teardown helpers:
 
 1. Explicit `-WorkspaceName` on `setup-fabric.ps1` or `setup-fabric-cloud-shell.ps1`, or `-FabricWorkspaceName` on `deploy.ps1`, `post-cloud-shell-deploy.ps1` and `teardown.ps1`.
 2. `fabricAutomation.workspaceName` in the repository's `lab.config.json` (flat format or `advancedConfiguration.fabric.fabricAutomation.workspaceName`).
-3. If blank/omitted, `Azure Monitor Demo Lab - <scope-hash>`, where the suffix is the first 12 lowercase SHA-256 hexadecimal characters of the lowercased full subscription/resource-group ARM ID. This is stable across reruns and distinct across labs.
+3. If blank/omitted, `Azure Observability Lab - <scope-hash>`, where the suffix is the first 12 lowercase SHA-256 hexadecimal characters of the lowercased full subscription/resource-group ARM ID. This is stable across reruns and distinct across labs.
 
-When no name is configured and the scoped workspace does not exist, the legacy `Azure Monitor Demo Lab` workspace is reused **only if assigned to the selected lab capacity**. An unrelated or unassigned legacy workspace is left untouched and the scoped name is used instead. An existing scoped or explicitly selected workspace on another capacity fails ownership validation, not moved or deleted. Ambiguous names, ambiguous capacities and lookup errors fail explicitly.
+When no name is configured, setup first reuses the new scoped workspace, then an existing `Azure Monitor Demo Lab - <scope-hash>` workspace. If neither exists, the legacy `Azure Monitor Demo Lab` workspace is reused **only if assigned to the selected lab capacity**. An unrelated or unassigned legacy workspace is left untouched and the new scoped name is used instead. An existing scoped or explicitly selected workspace on another capacity fails ownership validation, not moved or deleted. Ambiguous names, ambiguous capacities and lookup errors fail explicitly. Setup and teardown use the same discovery order; existing workspace names are not changed.
 
 The example config now leaves `workspaceName` blank. Existing nonblank configurations remain explicit selections, including the legacy name; change that setting or supply a unique override if the named workspace belongs to another lab. A fresh Cloud Shell clone does not inherit local configuration: copy the intended non-secret Fabric settings or explicitly pass the workspace override. Record any custom name and retain the same configuration/override for future teardown. Never delete or reassign a workspace just to resolve a name collision.
 
@@ -235,7 +235,7 @@ These features are not configured by deployment. Their readiness checks and guid
 
 **Operations Agent**
 
-1. Confirm the tenant AI prerequisites, then [create an Operations Agent in Fabric](https://learn.microsoft.com/fabric/real-time-intelligence/operations-agent) named `Azure Monitor Lab Operations Agent`.
+1. Confirm the tenant AI prerequisites, then [create an Operations Agent in Fabric](https://learn.microsoft.com/fabric/real-time-intelligence/operations-agent) named `Azure Observability Lab Operations Agent`. Setup also recognizes an existing `Azure Monitor Lab Operations Agent`; do not create a duplicate just to adopt the new name.
 2. Select the lab's `MonitoringTelemetry` KQL database and `AzureDiagnosticsRaw` table, and configure the intended Teams recipient.
 3. Instruct it to recommend investigations for missing recent telemetry, distinguish capacity suspension from application failure, and cite timestamps/counts and uncertainty. Synthetic `LabSampleEvents` must not be presented as real customer impact. Do not configure resource changes, remediation jobs/flows or permission grants.
 4. Generate the playbook in Fabric, review its rules and notification behavior, and start only after review. The live service rejects the empty playbook allowed by the published definition examples; setup does not invent rule definitions or submit that rejected payload.

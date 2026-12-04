@@ -36,7 +36,7 @@ function New-PublishedFixture([string] $Name) {
   $directory = Join-Path $root $Name
   $null = New-Item -ItemType Directory -Path (Join-Path $directory 'wwwroot') -Force
   [IO.File]::WriteAllText((Join-Path $directory 'AmlabHello.dll'), 'offline assembly fixture')
-  [IO.File]::WriteAllText((Join-Path $directory 'wwwroot/index.html'), 'Welcome to the Azure Monitor Lab')
+  [IO.File]::WriteAllText((Join-Path $directory 'wwwroot/index.html'), 'Welcome to the Azure Observability Lab')
   return $directory
 }
 

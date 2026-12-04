@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $helper = Join-Path $PSScriptRoot '../../../scripts/write-webapp-console-config.ps1'
 $output = Join-Path ([IO.Path]::GetTempPath()) "console-config-$([guid]::NewGuid().ToString('N')).json"
-$testState = @{ EmptyInventory = $false; UnsafeGrafana = $false; FailInventory = $false; WorkbookName = 'Azure Monitor Lab - Health Dashboard'; CustomerDependencies = $false; WrongWorker = $false; WrongModel = $false }
+$testState = @{ EmptyInventory = $false; UnsafeGrafana = $false; FailInventory = $false; WorkbookName = 'Azure Observability Lab - Health Dashboard'; CustomerDependencies = $false; WrongWorker = $false; WrongModel = $false }
 $testState.ExtraAppInsights = $false
 $testState.ReverseInventory = $false
 $testState.MissingAppInsights = $false
@@ -135,7 +135,7 @@ try {
   if ($config.LabConsole.AppService -ne 'app-lab') { throw 'App context missing.' }
   & $helper -SubscriptionId test-sub -ResourceGroup test-rg -OutputPath $output -EnableFoundryPlayground
   if (-not (Get-Content -Raw $output | ConvertFrom-Json).LabConsole.Foundry.Enabled) { throw 'Explicit playground opt-in ignored.' }
-  $testState.WorkbookName = 'Azure Monitor Lab - Traffic Lights'
+  $testState.WorkbookName = 'Azure Observability Lab - Traffic Lights'
   & $helper -SubscriptionId test-sub -ResourceGroup test-rg -OutputPath $output
   if ((Get-Content -Raw $output | ConvertFrom-Json).LabConsole.Links.Workbook -notlike '*/health/workbook') { throw 'Legacy workbook missing.' }
   $testState.UnsafeGrafana = $true

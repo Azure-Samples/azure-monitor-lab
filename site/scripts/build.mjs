@@ -8,6 +8,7 @@ const source = path.join(root, 'docs', 'DEMO-SCENARIOS.md');
 
 const laneForCategory = (category) => {
   if (category.includes('Fabric')) return 'fabric';
+  if (category.includes('Health Models')) return 'health';
   if (/App Service|AKS|Azure VMs|VMSS|Networking|Platform resources|customer PaaS|customer dependencies|GenAI observability/i.test(category)) return 'workloads';
   if (/Cost & data routing|Platform foundations/i.test(category)) return 'backplane';
   if (/Control Center|GitHub Copilot CLI/i.test(category)) return 'collection';
@@ -137,7 +138,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     readFile(path.join(root, 'docs', 'DEPLOY-BICEP-STEP-BY-STEP.md'), 'utf8'),
     readFile(path.join(root, 'docs', 'DEPLOY-TERRAFORM-STEP-BY-STEP.md'), 'utf8'),
     readFile(path.join(root, 'site', 'index.html'), 'utf8'),
-    readFile(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), 'utf8'),
+    readFile(path.join(root, 'docs', 'azure-observability-lab-logo.svg'), 'utf8'),
     readFile(path.join(root, 'docs', 'COST-GUIDE.md'), 'utf8')
   ]);
   const catalog = createCatalog(markdown);
@@ -155,7 +156,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ...['styles.css', 'app.js', 'guides.js', 'scenario-navigation.js', 'architecture.js'].map((file) => cp(path.join(root, 'site', file), path.join(output, file))),
     writeFile(path.join(output, 'index.html'), html),
     cp(path.join(root, 'docs', 'architecture-overview-sre.svg'), path.join(output, 'assets', 'architecture.svg')),
-    cp(path.join(root, 'docs', 'azure-monitor-lab-logo.svg'), path.join(output, 'assets', 'logo.svg')),
+    cp(path.join(root, 'docs', 'azure-observability-lab-logo.svg'), path.join(output, 'assets', 'logo.svg')),
     cp(path.join(root, 'docs', 'icons'), path.join(output, 'assets', 'icons'), { recursive: true }),
     writeFile(path.join(output, 'catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`)
   ]);

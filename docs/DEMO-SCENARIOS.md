@@ -1,4 +1,4 @@
-# Azure Monitor Lab — Demo Scenarios
+# Azure Observability Lab — Demo Scenarios
 
 A curated set of demo scenarios you can run with this lab. Each one has a **story**, a **click-path / commands**, and **what to point at** so the audience walks away with the value.
 
@@ -46,7 +46,7 @@ Whenever a scenario says **run saved query**, use the steps below. Resource name
 
 1. Open your lab resource group, select the **Log Analytics workspace** whose name starts with **`law-amlab-central`**, and open **Logs**.
 2. Expand the **Queries** pane on the left. If the portal opens **Queries hub** instead, use its query search. If the editor is in **Simple mode**, switch to **KQL mode** to run the saved KQL.
-3. Search for the query number or a distinctive part of its title, for example **`03`** or **`VM Heartbeat`**. When grouped by category, check **`AzureMonitorDemoLab`**; depending on the portal view, queries may also appear under **Other**.
+3. Search for the query number or a distinctive part of its title, for example **`03`** or **`VM Heartbeat`**. When grouped by category, check **`AzureObservabilityLab`**; depending on the portal view, queries may also appear under **Other**.
 4. Open the matching query to load it into the editor, check the workspace scope and the scenario's time range, then select **Run**.
 
 > These numbered queries are deployed as **workspace saved searches (legacy queries)**, not in `qp-amlab-appinsights`. Selecting that query pack is not required for queries 01-30. If they are missing, confirm you opened the **central** workspace for the correct lab and that the foundation deployment completed.
@@ -86,7 +86,7 @@ Open the resource group → expand the resource list → **show the count**: ~30
 Modern teams don't want to chain through 10 portal blades to know "is anything broken right now?". This workbook answers that in one screen, with a clear per-resource threshold legend.
 
 ### Click-path
-1. Open [Azure Workbooks in the Azure portal](https://portal.azure.com/#browse/microsoft.insights%2Fworkbooks), filter to your lab's **subscription** and **resource group**, and open **Azure Monitor Lab — Health Dashboard** (the Traffic-Lights workbook). Search for **`Health Dashboard`**, not `Traffic Lights`.
+1. Open [Azure Workbooks in the Azure portal](https://portal.azure.com/#browse/microsoft.insights%2Fworkbooks), filter to your lab's **subscription** and **resource group**, and open **Azure Observability Lab — Health Dashboard** (the Traffic-Lights workbook). Search for **`Health Dashboard`**, not `Traffic Lights`.
 2. Read the **legend table** out loud (Green/Orange/Red thresholds per resource type).
 3. Click any Red or Orange row → scroll down to the matching detail pane (VM heartbeat / AKS pods / App Service status codes / App Insights timechart).
 4. Change the time-range pill (15 min / 1 hour / 24 h) and re-run.
@@ -191,7 +191,7 @@ Manually setting diagnostic settings on every new resource doesn't scale. We ass
 Ops owns the infra workspace, devs own App Insights. But during an incident you need both. KQL has `workspace()` — point at any workspace by name and `join` / `union` like it's local.
 
 ### Click-path
-1. Open `law-amlab-central` → **Logs**, then [find the numbered saved queries](#saved-queries) in **Queries** (category **`AzureMonitorDemoLab`** or **Other**, depending on the portal view).
+1. Open `law-amlab-central` → **Logs**, then [find the numbered saved queries](#saved-queries) in **Queries** (category **`AzureObservabilityLab`** or **Other**, depending on the portal view).
 2. Run **`10 — CROSS-WS · App Insights failed requests vs central LAW VM CPU (normalized 0–100)`** — both series rendered on one chart.
 3. Run **`11 — CROSS-WS · End-to-end story (HTTP → AppI request → AKS pod logs)`** — `union` across three tables in two workspaces.
 4. Run **`12 — CROSS-WS · App Insights failures grouped by operation`**.
@@ -1175,7 +1175,7 @@ Three saved functions in `law-amlab-central`:
    // Use in an alert rule
    envHealth() | where Status == "Red" | summarize RedCount = count()
    ```
-5. Show the function definition: **Logs → Saved searches** → category `AzureMonitorDemoLab` → find `Function: vmHealth()` → show the underlying KQL.
+5. Show the function definition: **Logs → Saved searches** → category `AzureObservabilityLab` → find `Function: vmHealth()` → show the underlying KQL.
 6. *(Optional)* Edit `vmHealth()` to change the CPU threshold from 90 → 80 → re-run → all consumers see the update.
 
 ### Killer line
@@ -1842,13 +1842,13 @@ Every workbook in the lab so far has been about **the workload's** health. This 
 
 | Object | Value |
 |---|---|
-| Workbook | `Azure Monitor Lab — Central LAW ingestion volume` (id stored as a GUID under `rg-azure-monitor-lab`) |
+| Workbook | `Azure Observability Lab — Central LAW ingestion volume` (id stored as a GUID under `rg-azure-monitor-lab`) |
 | Source | `law-amlab-central.Usage` |
 | Panels | Daily ingest GB, top 10 tables by ingest, ingest by solution, GB billed vs included (default 3 GB/day cap) |
 
 ### Click-path
 
-1. **Monitor → Workbooks** → category **Azure Monitor Lab** → *Azure Monitor Lab — Central LAW ingestion volume*.
+1. **Monitor → Workbooks** → category **Azure Observability Lab** → *Azure Observability Lab — Central LAW ingestion volume*.
 2. Walk the panels:
    - **Daily ingest** — flat line vs spike days.
    - **Top tables** — usually `ContainerLogV2`, `Perf`, `AzureActivity` — the candidates for Basic Logs (scenario 20) or DCR transforms (scenario 11).

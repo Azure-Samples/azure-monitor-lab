@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Deploy the Azure Monitor Lab.
+  Deploy the Azure Observability Lab.
 
 .DESCRIPTION
   1. Creates the resource group (if missing).

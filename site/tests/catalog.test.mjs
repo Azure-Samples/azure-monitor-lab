@@ -28,7 +28,7 @@ test('every documented scenario is addressable and classified', () => {
   for (const [id, scenario] of catalog.entries()) {
     assert.equal(scenario.id, id);
     assert.ok(scenario.title);
-    assert.ok(['workloads', 'collection', 'backplane', 'response', 'fabric'].includes(scenario.lane));
+    assert.ok(['workloads', 'collection', 'backplane', 'response', 'health', 'fabric'].includes(scenario.lane));
     assert.match(source, new RegExp(`<a id="s${id}"></a>`));
   }
   assert.equal(catalog.find(({ id }) => id === 74).stage, 'Fabric stage');
@@ -62,6 +62,13 @@ const [readme, bicep, terraform, html, costGuide] = await Promise.all([
 ]);
 const commands = createDeploymentCommands(readme, bicep, terraform);
 const lifecycle = createLifecycleContent(readme, costGuide);
+test('Azure Health Model has a dedicated lane for workload health, SLIs, and user flows', () => {
+  assert.deepEqual(catalog.filter(({ lane }) => lane === 'health').map(({ id }) => id), [45, 46, 81]);
+  assert.match(html, /data-lane="health" aria-pressed="false"[^>]*>[\s\S]*?Azure Health Model<\/button>/);
+  const architecture = html.match(/<section class="architecture-section"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(architecture);
+  assert.doesNotMatch(architecture, /preview/i);
+});
 const decode = (value) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => ({
   amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'"
 })[entity]);
@@ -257,9 +264,14 @@ test('deployment tiles control separate command panels with only the portal init
 });
 
 test('header embeds the official SVG so the wordmark can override its dark-mode fill', async () => {
-  const logo = await readFile(new URL('../../docs/azure-monitor-lab-logo.svg', import.meta.url), 'utf8');
+  const logo = await readFile(new URL('../../docs/azure-observability-lab-logo.svg', import.meta.url), 'utf8');
   assert.ok(html.includes(logo.replace('<svg ', '<svg class="brand-logo" ')));
   assert.doesNotMatch(html, /<img class="brand-logo"/);
+  assert.match(html, /<title>Azure Observability Lab/);
+  assert.match(logo, /<title id="logo-title">Azure Observability Lab<\/title>/);
+  assert.match(logo, />Observability <tspan fill="#0078D4">Lab<\/tspan><\/text>/);
+  assert.doesNotMatch(html, /Azure Monitor Lab|>Azure Monitor<\/text>/);
+  assert.equal(await readFile(new URL('../../_site/assets/logo.svg', import.meta.url), 'utf8'), logo);
 });
 
 test('animated hero has an accessible pause control outside its decorative content', () => {

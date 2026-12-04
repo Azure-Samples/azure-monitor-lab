@@ -41,7 +41,7 @@ test('real actions update metrics, history, trace details, chart, and reset', as
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await openTraffic(page);
-  await expect(page.getByRole('heading', { name: 'Azure Monitor Lab Control Center' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Azure Observability Lab Control Center' })).toBeVisible();
   await page.getByRole('button', { name: /Check Health/ }).click();
   await expect(page.locator('#total')).toHaveText('1');
   await expect(page.locator('#health-status')).toContainText('Healthy');
@@ -155,7 +155,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await openTraffic(page);
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('#brand-mark')).toBeVisible();
-    await expect(page.locator('#brand-mark')).toHaveAttribute('alt', 'Azure Monitor Lab');
+    await expect(page.locator('#brand-mark')).toHaveAttribute('alt', 'Azure Observability Lab');
     expect(await page.locator('#brand-mark').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
     await page.getByRole('button', { name: /Check Health/ }).click();
     await expect(page.locator('#total')).toHaveText('1');

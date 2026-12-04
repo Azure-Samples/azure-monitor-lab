@@ -57,8 +57,11 @@ function Get-FabricOperationsAgentReadiness {
 
   if ($TableName -notmatch '^[A-Za-z][A-Za-z0-9_]*$') { throw 'Operations Agent telemetry table must be a KQL identifier.' }
   $collection = "workspaces/$WorkspaceId/operationsAgents"
-  $name = 'Azure Monitor Lab Operations Agent'
+  $name = 'Azure Observability Lab Operations Agent'
   $existing = Get-CollectionItem -Path $collection -DisplayName $name
+  if (-not $existing) {
+    $existing = Get-CollectionItem -Path $collection -DisplayName 'Azure Monitor Lab Operations Agent'
+  }
   if (-not $existing) {
     return [pscustomobject]@{
       Feature = 'Operations Agent'; Status = 'ActionRequired'

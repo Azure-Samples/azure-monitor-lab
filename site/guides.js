@@ -6,7 +6,7 @@ export const guides = {
     intro: 'Start with the health dashboard. Follow a colored signal from the estate-wide view to the resource behind it.',
     before: [
       'Deploy and complete the core lab; choose the correct subscription and resource group.',
-      'Open Azure Monitor Workbooks and find “Azure Monitor Lab — Health Dashboard”.'
+      'Open Azure Monitor Workbooks and find “Azure Observability Lab — Health Dashboard”.'
     ],
     steps: [
       'Read the Green / Orange / Red legend and the thresholds for each resource type.',
