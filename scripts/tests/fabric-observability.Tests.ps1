@@ -44,7 +44,8 @@ function Reset-Fixture {
   $fixture.Scopes = @(@{ name = '(root)'; fullyQualifiedScope = @(); isSelectable = 'Selectable'; children = @(
     @{ name = 'dbo'; fullyQualifiedScope = @('dbo'); isSelectable = 'NotSelectable' }
   ) })
-  $fixture.Tables = @('AzureActivity', 'Perf' | ForEach-Object { @{ name = $_; fullyQualifiedScope = @('central', 'logs') } })
+  $fixture.Tables = @('AzureActivity', 'Perf' | ForEach-Object { @{ name = $_; fullyQualifiedScope = @('dbo') } })
+  $fixture.TableDiscoveryScope = 'scope='
   $fixture.MirrorStatus = 'Running'
   $fixture.Delays = 0
   $fixture.TokenFailure = $false
@@ -205,7 +206,8 @@ function Invoke-RestMethod {
         return @{ value = $fixture.Scopes; continuationUri = $(if ($Uri -notlike '*page=2*') { $fixture.ScopeContinuation }) }
       }
       '*/catalogmirroring/tables?*' {
-        if ($Uri -notmatch '&scope=dbo') { throw 'Table discovery must use the leaf namespace, not an empty selectable root.' }
+        $scopeQuery = (([uri]$Uri).Query.TrimStart('?') -split '&' | Where-Object { $_ -clike 'scope=*' }) -join '&'
+        if ($scopeQuery -cne $fixture.TableDiscoveryScope) { return @{ value = @() } }
         if ($Uri -like "*connectionId=$appConnectionId*") {
           return @{ value = @('AppRequests', 'AppDependencies', 'AppExceptions', 'AppTraces' | ForEach-Object { @{ name = $_; fullyQualifiedScope = @('dbo') } }) }
         }
@@ -406,6 +408,43 @@ foreach ($applicationInsights in @($true, $false)) {
   }
 }
 Write-Output 'PASS: mirrored dashboards retain supported visuals, sampling and bindings; Application Insights shares six KPIs and limits each page to four queries without overlapping tiles.'
+
+foreach ($includeChild in @($true, $false)) {
+  Reset-Fixture
+  if (-not $includeChild) { $fixture.Scopes[0].children = @() }
+  $fixture.Tables += @{ name = 'Usage'; fullyQualifiedScope = @('dbo') }
+  $result = Test-Mirror
+  if ($result.Status -ne 'Pending' -or -not $result.MirrorId) {
+    throw 'Table discovery must query the selectable root with an explicit empty scope, regardless of child namespaces.'
+  }
+  $definition = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($fixture.MirrorDefinition.parts[0].payload)) | ConvertFrom-Json
+  $mounts = @($definition.properties.mountedTables.source.typeProperties)
+  if (@($definition.properties.source.typeProperties.scope).Count -ne 0 -or
+      ($mounts.tableName -join ',') -cne 'AzureActivity,Perf' -or
+      @($mounts | Where-Object { ($_.fullyQualifiedScope -join '/') -cne 'dbo' }).Count) {
+    throw 'Root discovery must preserve the explicit table allowlist and each returned table namespace.'
+  }
+}
+Reset-Fixture
+$fixture.Scopes += @{
+  name = 'catalog one'; fullyQualifiedScope = @('catalog one', 'logs&traces'); isSelectable = 'Selectable'
+  children = @(@{ name = 'dbo'; fullyQualifiedScope = @('catalog one', 'logs&traces', 'dbo'); isSelectable = 'NotSelectable' })
+}
+$fixture.TableDiscoveryScope = 'scope=catalog%20one&scope=logs%26traces'
+foreach ($table in $fixture.Tables) { $table.fullyQualifiedScope = @('catalog one', 'logs&traces', 'dbo') }
+$result = Initialize-FabricMirror -WorkspaceId workspace -SourceCustomerId $customerId `
+  -Scope 'catalog one', 'logs&traces' -Tables AzureActivity, Perf
+if ($result.Status -ne 'Pending' -or -not $result.MirrorId) {
+  throw 'Explicit scope selection must query that selectable scope with encoded components, not its nonselectable child.'
+}
+$definition = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($fixture.MirrorDefinition.parts[0].payload)) | ConvertFrom-Json
+if (($definition.properties.source.typeProperties.scope -join '/') -cne 'catalog one/logs&traces' -or
+    @($definition.properties.mountedTables.source.typeProperties | Where-Object {
+      ($_.fullyQualifiedScope -join '/') -cne 'catalog one/logs&traces/dbo'
+    }).Count) {
+  throw 'An explicit selectable scope and its returned table namespaces must be preserved in the saved mirror.'
+}
+Write-Output 'PASS: table discovery uses the selectable root or explicitly selected scope, encodes scope components and preserves table namespaces and allowlists.'
 
 foreach ($collection in @('scopes', 'tables')) {
   Reset-Fixture

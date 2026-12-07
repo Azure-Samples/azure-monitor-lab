@@ -306,14 +306,6 @@ function Get-FabricSelectableScope {
   }
 }
 
-function Get-FabricLeafScope {
-  param([object[]] $Nodes)
-  foreach ($node in $Nodes) {
-    if ($node.children) { Get-FabricLeafScope -Nodes $node.children }
-    elseif (@($node.fullyQualifiedScope).Count) { $node }
-  }
-}
-
 function Initialize-FabricMirror {
   param(
     [Parameter(Mandatory)] [string] $WorkspaceId,
@@ -367,11 +359,9 @@ function Initialize-FabricMirror {
       Detail = 'Mirror connection has no unique selectable scope. Set fabricAutomation.mirrorScope to the exact fullyQualifiedScope array returned by Fabric catalogmirroring/scopes, then rerun.'
     }
   }
-  $leaves = @(Get-FabricLeafScope -Nodes @($selected[0]))
-  $available = @(foreach ($leaf in $leaves) {
-    $scopeQuery = (@($leaf.fullyQualifiedScope | ForEach-Object { 'scope=' + [uri]::EscapeDataString($_) }) -join '&')
-    Get-FabricApiCollection -Path "$discoveryPath/tables?beta=true&connectionId=$connectionIdValue&$scopeQuery" @discoveryOptions
-  })
+  $scopeQuery = (@($selected[0].fullyQualifiedScope | ForEach-Object { 'scope=' + [uri]::EscapeDataString($_) }) -join '&')
+  if (-not $scopeQuery) { $scopeQuery = 'scope=' }
+  $available = @(Get-FabricApiCollection -Path "$discoveryPath/tables?beta=true&connectionId=$connectionIdValue&$scopeQuery" @discoveryOptions)
   $mounts = @()
   foreach ($tableName in $Tables) {
     $match = @($available | Where-Object name -ceq $tableName)
