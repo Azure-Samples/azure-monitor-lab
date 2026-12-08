@@ -274,6 +274,24 @@ test('header embeds the official SVG so the wordmark can override its dark-mode 
   assert.equal(await readFile(new URL('../../_site/assets/logo.svg', import.meta.url), 'utf8'), logo);
 });
 
+test('hero uses the shared lab mark rather than Azure Monitor product branding', async () => {
+  const core = html.match(/<div class="graphic-core">([\s\S]*?)<\/div>/)?.[1];
+  assert.ok(core);
+  assert.match(core, /<img class="hero-lab-logo" src="\.\/assets\/logo-mark\.svg" alt=""/);
+  assert.match(core, /<strong>Observability<br>Lab<\/strong>/);
+  assert.doesNotMatch(core, /Monitor\.svg|Azure<br>Monitor/);
+  const [logo, mark] = await Promise.all([
+    readFile(new URL('../../docs/azure-observability-lab-logo.svg', import.meta.url), 'utf8'),
+    readFile(new URL('../../_site/assets/logo-mark.svg', import.meta.url), 'utf8')
+  ]);
+  assert.match(mark, /viewBox="0 0 180 180"/);
+  assert.doesNotMatch(mark, /<text\b/);
+  const artwork = (svg) => svg.match(/<(?:circle|path)\b[^>]+\/>/g);
+  assert.ok(artwork(logo)?.length);
+  assert.deepEqual(artwork(mark), artwork(logo));
+  assert.equal(mark.match(/<defs>[\s\S]*?<\/defs>/)?.[0], logo.match(/<defs>[\s\S]*?<\/defs>/)?.[0]);
+});
+
 test('animated hero has an accessible pause control outside its decorative content', () => {
   const hero = html.match(/<div class="hero-graphic motion-paused">([\s\S]*?)<\/section>/)?.[1];
   assert.ok(hero);
