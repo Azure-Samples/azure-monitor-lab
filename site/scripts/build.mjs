@@ -144,6 +144,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const catalog = createCatalog(markdown);
   const commands = createDeploymentCommands(readme, bicep, terraform);
   const lifecycle = createLifecycleContent(readme, costGuide);
+  const logoViewBox = logo.match(/\bviewBox="0 0 (\d+) (\d+)"/);
+  if (!logoViewBox) throw new Error('Lab logo viewport changed; update the square hero mark before publishing.');
+  const logoMark = logo.replace(logoViewBox[0], `viewBox="0 0 ${logoViewBox[2]} ${logoViewBox[2]}"`)
+    .replace(/<text\b[\s\S]*?<\/text>/g, '');
   const html = template.replace(/<img class="brand-logo"[^>]+>/, () => logo.replace('<svg ', '<svg class="brand-logo" '))
     .replace(/<div data-deployment-commands="(portal|scripted|bicep|terraform)"><\/div>/g, (_, route) =>
       renderCommandBlocks(`deploy-${route}`, commands[route]))
@@ -157,6 +161,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     writeFile(path.join(output, 'index.html'), html),
     cp(path.join(root, 'docs', 'architecture-overview-sre.svg'), path.join(output, 'assets', 'architecture.svg')),
     cp(path.join(root, 'docs', 'azure-observability-lab-logo.svg'), path.join(output, 'assets', 'logo.svg')),
+    writeFile(path.join(output, 'assets', 'logo-mark.svg'), logoMark),
     cp(path.join(root, 'docs', 'icons'), path.join(output, 'assets', 'icons'), { recursive: true }),
     writeFile(path.join(output, 'catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`)
   ]);
