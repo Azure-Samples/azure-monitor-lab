@@ -47,3 +47,5 @@ Deep links support every documented scenario, including `?scenario=0`, on refres
 [Scenario Guide Pages](../.github/workflows/scenario-guide-pages.yml) validates pull requests and publishes `_site/` on pushes to `main`. Enable GitHub Pages with **Source: GitHub Actions** in repository settings (if not already enabled). The production URL will be `https://azure-samples.github.io/azure-monitor-lab/`. Branch previews are local; pushing this feature branch does not publish to the production site.
 
 Pages artifacts include the workflow attempt number, and deployment requests that exact name, so rerunning a failed job cannot select duplicate artifacts from earlier attempts. If GitHub's artifact API has not indexed a new upload yet, retry the run rather than bypassing a failed deployment.
+
+The SHA-pinned Pages artifact uploader also pins its nested artifact action. Retain both levels of pinning when updating it; the repository's action policy rejects unpinned nested actions before the publish job starts.
