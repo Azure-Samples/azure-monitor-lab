@@ -57,7 +57,26 @@ contributing:
   pull request against it, describing the change and how you validated it. Do not
   target `main` directly.
 
-## Deployment rehearsal agents (VS Code)
+## Deployment agents (VS Code)
+
+For guided setup and deployment, select
+**[Lab Deployment Assistant](agents/lab-deployment-assistant.agent.md)**.
+It first asks whether to use your private config or gather the required
+parameters and stage enablements in chat. Complete configs still require stage
+confirmation; partial or missing configs lead to guided questions, not silent
+defaults. It previews approved deployments, completes selected setup, and
+troubleshoots failures before proposing separately approved corrections.
+Use the [README starter prompt](../README.md#guided-deployment-in-vs-code).
+
+When changing this agent, check its VS Code picker/frontmatter and relative
+links. In plan-only chats, exercise complete config, missing/partial config,
+malformed config or non-Boolean stage flags, and cancel/decline. Confirm no
+provisioning or private-config writes happen before approval and no secret is
+requested in chat. With sanitized failure details, verify that diagnosis stays
+read-only and a retry or correction requires approval. These manual behavior
+checks do not prove a live deployment or replace host permissions.
+
+### Deployment rehearsal agents
 
 Select one of these workspace agents in VS Code Chat to test deployment paths
 other than the scripted one-shot:

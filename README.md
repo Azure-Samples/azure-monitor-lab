@@ -182,6 +182,24 @@ Each staged guide includes the required completion command for every selected st
 
 **Optional [Health Model Demo](docs/STAGE-HEALTH-MODEL-DEMO.md):** enable `advancedConfiguration.stageToggles.enableStageHealthModelDemo` to add the Café tutorial and lab user-flow model to the same resource group. It defaults off. Normal completion publishes the Café, connects both models to the Control Center, and verifies real requests, stored orders and telemetry.
 
+### Guided deployment in VS Code
+
+Select **[Lab Deployment Assistant](.github/agents/lab-deployment-assistant.agent.md)**
+in VS Code Chat and start with:
+
+> Help me deploy the lab. First ask whether to use my existing config or collect
+> the required parameters and stage enablements in chat. Prepare a plan before
+> deploying anything.
+
+The agent supports complete, partial, or missing private config, confirms the
+selected stages and prerequisites, and uses the existing deployment scripts.
+Passwords and other secrets are entered locally, not in chat. Saving config,
+deploying resources, and corrective changes require approval. If deployment
+fails, it diagnoses the failed phase using approved read-only checks and proposes
+a bounded correction before retrying. It does not silently change regions,
+sizes, permissions, or stage selections. A custom agent guides the workflow;
+it does not replace tool permissions, Azure RBAC, or live validation.
+
 ### Lab Control Center
 
 The [Lab Control Center](docs/LAB-CONTROL-CENTER.md) runs in the lab's existing **Web App**. Use it to control the lab from your browser, including starting, breaking, and restoring it.
