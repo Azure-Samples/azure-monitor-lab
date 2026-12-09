@@ -185,7 +185,7 @@
             <p class="deployment-number">02 / CLEAN UP YOUR LAB</p>
             <h3>Delete the lab when finished.</h3>
             <p>Use PowerShell 7 and Azure CLI from the repository checkout for your deployed lab. The commands are copied only—this page never runs cleanup.</p>
-            <div class="lifecycle-warning"><strong>Destructive: deletes your lab.</strong> Teardown deletes the lab resource group and matching auxiliary groups, including their data. <code>-Yes</code> skips confirmation. Check the intended Azure subscription and resource group before running.</div>
+            <div class="lifecycle-warning"><strong>Destructive: deletes your lab.</strong> Teardown deletes the lab resource group and matching auxiliary groups, including their data. <code>-Force</code> skips confirmation. Check the intended Azure subscription and resource group before running.</div>
             <div data-cleanup-commands></div>
             <p>Deletion is asynchronous. Teardown prints verification commands; wait for <code>false</code> for every listed group. Errors are not proof of deletion.</p>
             <ul class="lifecycle-list">

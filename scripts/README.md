@@ -535,9 +535,11 @@ The Control Center's [Lab Operations tab](../workloads/webapp/LAB-OPERATIONS.md)
 | `restore-the-lab.ps1` | Reverses the break scenario by starting VMs, restoring the AKS image, and applying a healthy load generator. | `./scripts/restore-the-lab.ps1 -ResourceGroup <rg>` |
 | `start-ramp.ps1` | Starts a 60-minute AKS load test against the App Service for Smart Detection and autoscale demonstrations. | `./scripts/start-ramp.ps1 -ResourceGroup <rg>` |
 | [simulate-high-cpu.ps1](simulate-high-cpu.ps1) | Submits fixed 10-minute CPU loads to the running Linux and Windows demo VMs. No AKS dependency; guest load expires independently. | `./scripts/simulate-high-cpu.ps1 -SubscriptionId <sub> -TenantId <tenant> -ResourceGroup <rg>`; add `-WhatIf` for readiness checks only. |
-| `teardown.ps1` | Removes tenant-scoped demo artifacts and monitoring dependencies, then deletes every resource group whose name contains the complete requested resource group name, including AKS-managed `MC_` groups. | `./scripts/teardown.ps1 -ResourceGroup <rg> -Yes` |
+| `teardown.ps1` | Removes tenant-scoped demo artifacts and monitoring dependencies, then deletes every resource group whose name contains the complete requested resource group name, including AKS-managed `MC_` groups. | `./scripts/teardown.ps1 -ResourceGroup <rg> -Force` |
 
-[teardown.ps1](teardown.ps1) is destructive. It lists matching resource groups and verified lab-owned Entra identity IDs before deletion. Normal Azure soft-delete recovery is preserved unless you explicitly add `-PurgeSoftDeletedResources`. The `-Yes` switch only skips confirmation; it never enables permanent cleanup on its own. Without `-Yes`, type `DELETE` to approve the displayed plan, including permanent-resource cleanup only when explicitly selected. Nested deletions do not ask again after approval. On Windows MSI Azure CLI installations, teardown applies a process-local Python filter for only the known `monitor-control-service` extension's `_create.py` invalid `\s` escape warning and its sample command. Installed files are unchanged; other CLI diagnostics, streams, and exit codes are preserved. Legacy Entra ownership warnings remain visible.
+[teardown.ps1](teardown.ps1) is destructive. It lists matching resource groups and verified lab-owned Entra identity IDs before deletion. Normal Azure soft-delete recovery is preserved unless you explicitly add `-PurgeSoftDeletedResources`. The `-Force` switch only skips confirmation; it never enables permanent cleanup on its own. Without `-Force`, type `DELETE` to approve the displayed plan, including permanent-resource cleanup only when explicitly selected. Nested deletions do not ask again after approval. On Windows MSI Azure CLI installations, teardown applies a process-local Python filter for only the known `monitor-control-service` extension's `_create.py` invalid `\s` escape warning and its sample command. Installed files are unchanged; other CLI diagnostics, streams, and exit codes are preserved. Legacy Entra ownership warnings remain visible.
+
+Use the PowerShell-conventional `-Force` switch in new commands. Both [teardown.ps1](teardown.ps1) and [setup-sre-agent.ps1](setup-sre-agent.ps1) retain `-Yes` as a compatibility alias with identical confirmation behavior. Omitting the switch or passing `-Force:$false` / `-Yes:$false` keeps the interactive confirmation. Neither spelling bypasses scope checks or enables additional cleanup or role grants.
 
 ### Interactive teardown and verification
 
@@ -566,7 +568,7 @@ az group show --subscription $subscriptionId --name $rg --query '{name:name,loca
 ./scripts/teardown.ps1 -ResourceGroup $rg
 ```
 
-Review **every resource group and tenant artifact** in the displayed cleanup plan before typing `DELETE`. The command intentionally omits `-Yes`, shared Network Watcher deletion and permanent purge. It deletes the lab group and approved matching auxiliary groups; Azure Monitor-managed groups are removed through their owning workspaces, never by direct group deletion.
+Review **every resource group and tenant artifact** in the displayed cleanup plan before typing `DELETE`. The command intentionally omits `-Force`, shared Network Watcher deletion and permanent purge. It deletes the lab group and approved matching auxiliary groups; Azure Monitor-managed groups are removed through their owning workspaces, never by direct group deletion.
 
 If direct data collection endpoint deletion fails, teardown retains the CLI diagnostic as a warning and continues to workspace/resource-group cascade cleanup. Native-command error handling is relaxed only for that tolerated operation and restored afterwards; group deletion failures still block subsequent cleanup.
 
@@ -589,7 +591,7 @@ Normal teardown preserves Azure's soft-delete recovery policies and does not req
 With that switch, [the cleanup helper](remove-lab-soft-deleted-resources.ps1) discovers live and already soft-deleted Key Vaults, Foundry/Cognitive Services accounts, and Log Analytics workspaces by exact original subscription/resource-group/resource IDs, not name prefixes. It uses each resource's actual region, including AI resources outside the main lab region. Only the exact requested lab group and the approved auxiliary groups are included; Azure Monitor-managed groups are never directly purged or deleted.
 
 > [!WARNING]
-> `-PurgeSoftDeletedResources` permanently destroys the displayed secrets, AI account data and logs. Review the plan before typing `DELETE`; adding `-Yes` also approves that permanent cleanup without prompting. Omit the purge switch to retain normal soft-delete recovery instead. Recovery retention can leave names reserved and block immediate same-name redeployment.
+> `-PurgeSoftDeletedResources` permanently destroys the displayed secrets, AI account data and logs. Review the plan before typing `DELETE`; adding `-Force` also approves that permanent cleanup without prompting. Omit the purge switch to retain normal soft-delete recovery instead. Recovery retention can leave names reserved and block immediate same-name redeployment.
 
 When purge is selected, after agent/dependency cleanup and before resource-group deletion, live vaults and AI accounts are deleted, awaited in soft-deleted inventory, purged, and verified absent. Log Analytics workspaces use permanent (`--force`) deletion after replication is disabled. Already soft-deleted workspaces must first be recovered; teardown temporarily recreates the exact original resource group if necessary, recovers and permanently deletes the workspace, then includes that group in the final group deletion. This recovery is part of the displayed cleanup plan and works on reruns after an earlier group deletion.
 
@@ -603,7 +605,7 @@ Offline regression checks (mocked Azure only):
 
 ### Optional shared Network Watcher resource-group deletion
 
-By default, teardown preserves `NetworkWatcherRG`, even with `-Yes`. To include the **entire group** in the confirmed cleanup plan:
+By default, teardown preserves `NetworkWatcherRG`, even with `-Force`. To include the **entire group** in the confirmed cleanup plan:
 
 ```powershell
 ./scripts/teardown.ps1 -ResourceGroup '<rg>' --delete-networkwatcherrg yes
@@ -611,7 +613,7 @@ By default, teardown preserves `NetworkWatcherRG`, even with `-Yes`. To include 
 ./scripts/teardown.ps1 -ResourceGroup '<rg>' -DeleteNetworkWatcherRG yes
 ```
 
-The option defaults to `no` and only accepts `yes` or `no`. Specify other arguments by name, including `-ResourceGroup`; the double-dash form is explicitly supported. `-Yes` may additionally skip the existing `DELETE` confirmation, but does not opt into this cleanup on its own.
+The option defaults to `no` and only accepts `yes` or `no`. Specify other arguments by name, including `-ResourceGroup`; the double-dash form is explicitly supported. `-Force` may additionally skip the existing `DELETE` confirmation, but does not opt into this cleanup on its own.
 
 > [!WARNING]
 > This deletes all resources in the exact `NetworkWatcherRG` in the verified subscription, not only the lab's regional watcher or monitoring children. Network Watcher is shared across workloads and regions; connection monitors, flow logs, and unrelated resources in that group are also removed. The script warns before confirmation and submits the group deletion asynchronously. A missing group is safe to rerun; similarly named groups are not selected by this option.
@@ -703,7 +705,7 @@ For the incident workflow:
 Before deleting the lab, set `$rg` to the actual deployment resource group. The default is `rg-azure-monitor-lab`.
 
 ```powershell
-./scripts/teardown.ps1 -ResourceGroup $rg -Yes
+./scripts/teardown.ps1 -ResourceGroup $rg -Force
 ```
 
 Teardown also uses [remove-lab-entra-identities.ps1](remove-lab-entra-identities.ps1) to plan and remove the selected lab's tagged Control Center sign-in registration and RBAC demo registrations, including their application service principals. New setup records `azure-monitor-lab:managed:v1`, the tenant ID, exact subscription/resource-group ID, and identity purpose in Entra tags. Managed identities remain Azure-managed and are not deleted through Microsoft Graph.
@@ -720,7 +722,7 @@ To inspect just the eligible Entra identities without deleting anything:
 ./scripts/remove-lab-entra-identities.ps1 -SubscriptionId $sub -TenantId $tenant -ResourceGroup $rg -PlanOnly
 ```
 
-Cleanup includes name-matched auxiliary groups such as `MC_<lab-rg>_...` and Azure Monitor managed groups such as `MA_<workspace>_<region>_managed_...`. Monitor groups are selected only when their `managedBy` resource ID points to a `Microsoft.Monitor/accounts` workspace in the exact target subscription and resource group. The script does not guess ownership from the workspace name or numeric suffix, so another lab's `amw-amlab` managed group is left alone. Owned Monitor groups are included in the confirmation list before any cleanup; omit `-Yes` to review that list.
+Cleanup includes name-matched auxiliary groups such as `MC_<lab-rg>_...` and Azure Monitor managed groups such as `MA_<workspace>_<region>_managed_...`. Monitor groups are selected only when their `managedBy` resource ID points to a `Microsoft.Monitor/accounts` workspace in the exact target subscription and resource group. The script does not guess ownership from the workspace name or numeric suffix, so another lab's `amw-amlab` managed group is left alone. Owned Monitor groups are included in the confirmation list before any cleanup; omit `-Force` to review that list.
 
 Azure removes the Monitor managed group when its workspace is deleted. These groups have service-managed deny assignments: teardown never directly deletes them or attempts to remove their protection. After submitting lab/auxiliary group deletion, teardown polls each verified Monitor group for up to 600 seconds, rechecking its resource ID and ownership while it exists. Only an authoritative `ResourceGroupNotFound` confirms removal; lookup errors, ownership changes, and stalled cleanup remain explicit failures. A rerun can verify a leftover group through its `managedBy` link even if the target lab group is already gone. Groups with missing or different ownership metadata are not selected. Ordinary group delete requests remain asynchronous; an accepted request is not confirmation that the group is gone. If Azure-managed cleanup times out, check the owning workspace's deletion and contact Azure Support if it remains stuck.
 
@@ -739,7 +741,7 @@ SLI setup discovers the selected resource group's unique `id-sli-<prefix>` ident
 Teardown checks for the exact `sgm-amlab-rg` membership in the selected resource group before attempting tenant-scoped SLI or Service Group deletion; the helpers resolve its actual target. If the membership is absent, shared cleanup is skipped automatically. When the membership exists but other labs share a legacy or explicitly chosen Service Group and SLIs, add `-KeepServiceGroup` to preserve them. The selected lab's resource-group membership is removed with its resource group.
 
 ```powershell
-./scripts/teardown.ps1 -ResourceGroup $rg -KeepServiceGroup -Yes
+./scripts/teardown.ps1 -ResourceGroup $rg -KeepServiceGroup -Force
 ```
 
 Without `-KeepServiceGroup`, the SLI and Service Group helpers use [remove-arm-resource.ps1](remove-arm-resource.ps1) after verifying the account. Already-missing resources are reported as absent rather than failed deletions. Permission, dependency, unsupported API, and service errors still stop cleanup with the resource ID and Azure CLI details, including in strict PowerShell sessions. No automatic provider registration is attempted during Service Group teardown.

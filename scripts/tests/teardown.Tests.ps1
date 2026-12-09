@@ -352,14 +352,30 @@ try {
     Type = 'Microsoft.KeyVault/vaults'; Name = 'kv-test'; ResourceGroup = $fixture.ResourceGroup
     Location = 'northeurope'; Deleted = $false; PurgeProtected = $false
   })
-  foreach ($purgeOption in @(@{}, @{ PurgeSoftDeletedResources = $false })) {
+  foreach ($approvalCase in @(
+    @{ Approval = @{ Force = $true }; Purge = @{} },
+    @{ Approval = @{ Yes = $true }; Purge = @{} },
+    @{ Approval = @{ Force = $true }; Purge = @{ PurgeSoftDeletedResources = $false } }
+  )) {
+    $approval = $approvalCase.Approval
+    $purgeOption = $approvalCase.Purge
     $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes @purgeOption 3>&1 6>&1 | Out-String
+    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup @approval @purgeOption 3>&1 6>&1 | Out-String
     if ($fixture.PurgePlans -or $fixture.PurgeCalls -or $messages -match 'PERMANENT:' -or
+        $fixture.ConfirmationReads -or $fixture.Deletes -contains 'group:NetworkWatcherRG' -or
         $fixture.Deletes -notcontains "group:$($fixture.ResourceGroup)") {
-      throw 'Default teardown, including -Yes and explicit false, must delete the group without permanent-cleanup discovery or execution.'
+      throw '-Force and legacy -Yes must skip confirmation without enabling permanent cleanup or shared Network Watcher deletion.'
     }
   }
+  $fixture.Confirm = 'cancel'
+  foreach ($approval in @(@{}, @{ Force = $false }, @{ Yes = $false })) {
+    $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
+    & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup @approval | Out-Null
+    if ($fixture.ConfirmationReads -ne 1 -or $fixture.Deletes.Count -or $fixture.TenantCleanup.Count) {
+      throw 'Omitted or explicitly false confirmation switches must prompt and honor cancellation without deleting resources.'
+    }
+  }
+  Write-Output 'PASS: Force and legacy Yes preserve confirmation defaults, cancellation and separate destructive opt-ins. No Azure calls.'
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
   $fixture.Confirm = 'cancel'
   $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources 3>&1 6>&1 | Out-String
@@ -368,22 +384,22 @@ try {
   }
   $fixture.Confirm = 'DELETE'
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Force | Out-Null
   if ($fixture.PurgeCalls -ne 1 -or $fixture.ConfirmationReads) { throw 'Explicit opt-in must execute the confirmed purge plan without another prompt.' }
   $plans = $fixture.PurgePlans
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null
   if ($fixture.PurgeCalls -ne 1 -or $fixture.PurgePlans -ne $plans) { throw 'Omitting the opt-in must skip purge discovery and execution.' }
   $fixture.PurgePlan[0].PurgeProtected = $true
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
   $failure = ''
-  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Yes | Out-Null } catch { $failure = $_.Exception.Message }
+  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Force | Out-Null } catch { $failure = $_.Exception.Message }
   if ($failure -notlike '*Purge protection*without -PurgeSoftDeletedResources*' -or $fixture.Deletes.Count) { throw 'Purge protection must block permanent cleanup before any deletion.' }
   $fixture.PurgePlan[0].PurgeProtected = $false
   $fixture.PurgeFails = $true
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
   $failure = ''
-  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Yes | Out-Null } catch { $failure = $_.Exception.Message }
+  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Force | Out-Null } catch { $failure = $_.Exception.Message }
   if ($failure -notlike '*AuthorizationFailed*' -or @($fixture.Deletes | Where-Object { $_ -like 'group:*' }).Count) { throw 'Failed purge must stop before group deletion.' }
   $fixture.PurgeFails = $false
   $fixture.PrimaryGroupExists = $false; $fixture.AuxiliaryGroupExists = $false
@@ -391,7 +407,7 @@ try {
   $fixture.PurgePlan[0].Deleted = $true
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
   $purges = $fixture.PurgeCalls
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Force | Out-Null
   if ($fixture.PurgeCalls -ne $purges + 1 -or $fixture.Deletes.Count) { throw 'Deleted vault purge must work when no resource groups remain.' }
   $fixture.HideMonitorGroup = $false
   $fixture.PurgePlan[0].Type = 'Microsoft.OperationalInsights/workspaces'
@@ -399,12 +415,12 @@ try {
   $fixture.PurgePlan[0].Id = $workspaceId
   $fixture.PurgePlan[0].Deleted = $true
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -PurgeSoftDeletedResources -Force | Out-Null
   if ($fixture.Deletes -notcontains "group:$($fixture.ResourceGroup)") { throw 'A recreated recovery group must be included in final group deletion.' }
   $fixture.PrimaryGroupExists = $true; $fixture.AuxiliaryGroupExists = $true
   $fixture.PurgePlan = @()
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-  Write-Output 'PASS: default and -Yes preserve recovery without purge discovery; explicit purge is scoped, confirmed, precedes group deletion, blocks on protection/errors and includes recreated recovery groups. No Azure calls.'
+  Write-Output 'PASS: default and -Force preserve recovery without purge discovery; explicit purge is scoped, confirmed, precedes group deletion, blocks on protection/errors and includes recreated recovery groups. No Azure calls.'
   foreach ($invalidCase in @(
     @{ Arguments = @('--delete-networkwatcherrg'); Named = @{} },
     @{ Arguments = @('--delete-networkwatcherrg', 'true'); Named = @{} },
@@ -418,7 +434,7 @@ try {
     $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear(); $fixture.EntraCalls.Clear()
     $fixture.GroupLists = 0
     $rejected = $false
-    try { & (Join-Path $directory 'teardown.ps1') -Yes @namedArguments @arguments | Out-Null } catch {
+    try { & (Join-Path $directory 'teardown.ps1') -Force @namedArguments @arguments | Out-Null } catch {
       if ($_.Exception.Message -notmatch 'delete-networkwatcherrg|DeleteNetworkWatcherRG') { throw }
       $rejected = $true
     }
@@ -437,9 +453,9 @@ try {
     $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
     $arguments = $optionCase.Arguments
     $namedArguments = $optionCase.Named
-    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes @namedArguments @arguments 3>&1 6>&1 | Out-String
+    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force @namedArguments @arguments 3>&1 6>&1 | Out-String
     if (($fixture.Deletes -contains 'group:NetworkWatcherRG') -ne $optionCase.Delete -or $fixture.ConfirmationReads) {
-      throw 'NetworkWatcherRG must be deleted only after explicit yes; -Yes alone must preserve it.'
+      throw 'NetworkWatcherRG must be deleted only after explicit yes; -Force alone must preserve it.'
     }
     if ($optionCase.Delete -and ($messages -notmatch 'ENTIRE shared NetworkWatcherRG' -or $messages -notmatch 'unrelated resources')) {
       throw 'Whole shared NetworkWatcherRG deletion must have a visible warning.'
@@ -454,13 +470,13 @@ try {
   $fixture.Confirm = 'DELETE'
   $fixture.NetworkWatcherGroupExists = $false
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Force | Out-Null
   if ($fixture.Deletes -contains 'group:NetworkWatcherRG') { throw 'An absent NetworkWatcherRG must not receive a delete request.' }
   $fixture.NetworkWatcherGroupExists = $true
   $fixture.PrimaryGroupExists = $false; $fixture.AuxiliaryGroupExists = $false
   $fixture.ActivityWorkspaceId = ''
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Force | Out-Null
   if (($fixture.Deletes -join ',') -ne 'group:NetworkWatcherRG') {
     throw 'Explicit NetworkWatcherRG cleanup must work after the original lab group has been deleted.'
   }
@@ -469,7 +485,7 @@ try {
   $fixture.BadTenant = $true
   $fixture.Deletes.Clear(); $fixture.GroupLists = 0
   $rejected = $false
-  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Yes | Out-Null }
+  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Force | Out-Null }
   catch { $rejected = $_.Exception.Message -like 'BLOCKED:*' }
   if (-not $rejected -or $fixture.GroupLists -or $fixture.Deletes.Count) {
     throw 'NetworkWatcherRG opt-in must not bypass the subscription/tenant guard.'
@@ -478,7 +494,7 @@ try {
   $fixture.NetworkWatcherDeleteError = 'ERROR: (AuthorizationFailed) Shared group deletion denied.'
   $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
   $rejected = $false
-  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Yes | Out-Null }
+  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup --delete-networkwatcherrg yes -Force | Out-Null }
   catch { $rejected = $_.Exception.Message.Contains($fixture.NetworkWatcherDeleteError) }
   if (-not $rejected) { throw 'NetworkWatcherRG deletion failures must retain Azure details and stop teardown.' }
   $fixture.NetworkWatcherDeleteError = ''
@@ -492,20 +508,20 @@ try {
   )) {
     $fixture.CliStderr = $noiseCase.Text
     $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
-    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes 2>&1 6>&1 | Out-String
+    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force 2>&1 6>&1 | Out-String
     if (-not $messages.Contains($noiseCase.Expected) -or $fixture.ConfirmationReads) {
-      throw 'Teardown must preserve unrelated CLI diagnostics and never prompt with -Yes.'
+      throw 'Teardown must preserve unrelated CLI diagnostics and never prompt with -Force.'
     }
   }
   $fixture.CliStderr = ''
-  Write-Output 'PASS: unrelated CLI diagnostics and standalone sample text remain visible; -Yes does not prompt. No Azure calls.'
+  Write-Output 'PASS: unrelated CLI diagnostics and standalone sample text remain visible; -Force does not prompt. No Azure calls.'
   $fixture.DceDeleteError = 'ERROR: Direct deletion of the managed DCE is not permitted.'
   foreach ($nativePreference in @($true, $false)) {
     $fixture.Deletes.Clear()
     $fixture.TenantCleanup.Clear()
     & {
       $PSNativeCommandUseErrorActionPreference = $nativePreference
-      $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes 3>&1 6>&1 | Out-String
+      $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force 3>&1 6>&1 | Out-String
       if ($PSNativeCommandUseErrorActionPreference -ne $nativePreference -or
           -not $messages.Contains($fixture.DceDeleteError) -or
           -not $messages.Contains('Continuing with workspace/resource-group cascade cleanup')) {
@@ -538,7 +554,7 @@ try {
       & {
         $PSNativeCommandUseErrorActionPreference = $nativePreference
         $failure = ''
-        try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+        try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
         catch { $failure = $_.Exception.Message }
         if ($PSNativeCommandUseErrorActionPreference -ne $nativePreference) { throw 'Teardown changed the caller native-error preference.' }
         if ($discoveryCase.Skip) {
@@ -557,7 +573,7 @@ try {
   $fixture.ObservabilityAgentExists = $true
   $fixture.Deletes.Clear()
   $fixture.TenantCleanup.Clear()
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null
   if (($fixture.Deletes[0..2] -join ',') -ne "role:$observabilityRoleAssignmentId,role:$appInsightsRoleAssignmentId,$observabilityAgentId") {
     throw 'Observability Agent subscription and Application Insights RBAC and resource must be deleted before monitoring dependencies and resource groups.'
   }
@@ -572,7 +588,7 @@ try {
     $fixture.SreCleanupFails = $sreCase.CleanupFails
     $fixture.Deletes.Clear(); $fixture.TenantCleanup.Clear()
     $failure = ''
-    try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+    try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
     catch { $failure = $_.Exception.Message }
     if ($sreCase.Expected) {
       if ($failure -notlike $sreCase.Expected -or $fixture.Deletes.Count) { throw "SRE failures must block monitoring and resource-group deletion: $failure" }
@@ -585,12 +601,12 @@ try {
   if ($fixture.ActivityDiagnosticDeletes -eq 0) { throw 'Teardown must remove Activity Log routing owned by the selected lab.' }
   $ownedDiagnosticDeletes = $fixture.ActivityDiagnosticDeletes
   $fixture.ActivityWorkspaceId = "/subscriptions/$($fixture.Subscription)/resourceGroups/rg-other-lab/providers/Microsoft.OperationalInsights/workspaces/law-other"
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -KeepServiceGroup -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -KeepServiceGroup -Force | Out-Null
   if ($fixture.ActivityDiagnosticDeletes -ne $ownedDiagnosticDeletes) { throw 'Teardown must preserve Activity Log routing owned by another resource group.' }
   $fixture.ActivityWorkspaceId = $workspaceId
   $fixture.Deletes.Clear()
   $fixture.TenantCleanup.Clear()
-  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -KeepServiceGroup -Yes | Out-Null
+  & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -KeepServiceGroup -Force | Out-Null
   if ($fixture.TenantCleanup.Count -or ($fixture.Deletes -join ',') -ne (@($associationId, $dcrId, $dceId, "group:$($fixture.ResourceGroup)", "group:$auxiliaryGroup") -join ',')) {
     throw 'KeepServiceGroup must preserve tenant resources while still removing the selected lab.'
   }
@@ -600,7 +616,7 @@ try {
     $fixture.MonitorGroupExists = $monitorGroupExists
     $fixture.Deletes.Clear()
     $fixture.TenantCleanup.Clear()
-    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes 6>&1 | Out-String
+    $messages = & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force 6>&1 | Out-String
     if ($fixture.Deletes.Count -or $fixture.TenantCleanup.Count -or $messages -notmatch 'absence verified \(ResourceGroupNotFound\)') {
       throw 'A rerun must verify Azure-managed cleanup without directly deleting the protected group.'
     }
@@ -613,7 +629,7 @@ try {
   $fixture.MonitorCleanupAfterChecks = 0
   $fixture.Deletes.Clear()
   $failure = ''
-  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
   catch { $failure = $_.Exception.Message }
   if ($failure -notlike '*not removed*within 600s*' -or -not $failure.Contains($monitorGroup) -or
       -not $failure.Contains($monitorWorkspaceId) -or $fixture.MonitorChecks -ne 60 -or
@@ -632,7 +648,7 @@ try {
       & {
         $PSNativeCommandUseErrorActionPreference = $nativePreference
         $failure = ''
-        try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+        try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
         catch { $failure = $_.Exception.Message }
         if ($PSNativeCommandUseErrorActionPreference -ne $nativePreference -or
             $failure -notlike '*Could not verify Azure-managed cleanup*No absence was assumed*' -or
@@ -653,7 +669,7 @@ try {
     $fixture.MonitorWrongId = $ownershipCase.WrongId
     $fixture.Deletes.Clear()
     $failure = ''
-    try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+    try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
     catch { $failure = $_.Exception.Message }
     if ($failure -notlike '*no longer owned*Refusing further cleanup*' -or $fixture.Deletes.Count -or
         $fixture.MonitorChecks -ne $ownershipCase.ExpectedChecks) {
@@ -672,7 +688,7 @@ try {
     & {
       $PSNativeCommandUseErrorActionPreference = $nativePreference
       $failure = ''
-      try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+      try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
       catch { $failure = $_.Exception.Message }
       if ($PSNativeCommandUseErrorActionPreference -ne $nativePreference -or
           $failure -notlike '*failed to submit deletion*' -or -not $failure.Contains($fixture.GroupDeleteError) -or
@@ -685,7 +701,7 @@ try {
   $fixture.GroupInventoryFails = $true
   $fixture.Deletes.Clear()
   $rejected = $false
-  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
   catch { $rejected = $_.Exception.Message -like '*Failed to list resource groups*' }
   if (-not $rejected -or $fixture.Deletes.Count) { throw 'Failed ownership discovery must stop before deletion.' }
   $fixture.GroupInventoryFails = $false
@@ -693,7 +709,7 @@ try {
   $fixture.GroupLists = 0
   $fixture.BadTenant = $true
   $rejected = $false
-  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Yes | Out-Null }
+  try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -Force | Out-Null }
   catch { $rejected = $_.Exception.Message -like 'BLOCKED:*' }
   if (-not $rejected -or $fixture.GroupLists -or $fixture.Deletes.Count) { throw 'Account mismatch must stop teardown before resource discovery.' }
   $fixture.BadTenant = $false
@@ -749,7 +765,7 @@ try {
     & {
       $PSNativeCommandUseErrorActionPreference = $true
       $failure = ''
-      try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -KeepServiceGroup:$tenantCase.Keep -Yes | Out-Null }
+      try { & (Join-Path $directory 'teardown.ps1') -ResourceGroup $fixture.ResourceGroup -KeepServiceGroup:$tenantCase.Keep -Force | Out-Null }
       catch { $failure = $_.Exception.Message }
       if (-not $PSNativeCommandUseErrorActionPreference) { throw 'Tenant cleanup changed the caller native-error preference.' }
       if ($tenantCase.Fails) {

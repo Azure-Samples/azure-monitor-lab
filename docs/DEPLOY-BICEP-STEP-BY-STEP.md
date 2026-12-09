@@ -527,10 +527,10 @@ $sub='<your-subscription-id>'
 $rg='rg-azure-monitor-lab'   # set this to the RG where you deployed the lab; this is the default
 az account set --subscription $sub
 az account show --query "{name:name,id:id,tenantId:tenantId}" -o table
-./scripts/teardown.ps1 -ResourceGroup $rg -Yes
+./scripts/teardown.ps1 -ResourceGroup $rg -Force
 ```
 
-`teardown.ps1` validates the subscription guardrail, disables LAW replication, removes nested DCR associations and other monitoring dependencies, removes the tenant-scoped SLI and Service Group artifacts, and then deletes the resource group. This works for both staged Bicep and one-shot Bicep deployments. Normal Azure soft-delete recovery is preserved, including with `-Yes`. To release reserved names through **irreversible data deletion**, explicitly add `-PurgeSoftDeletedResources`. See [permanent cleanup safeguards and permissions](../scripts/README.md#permanent-cleanup-for-same-name-redeployment).
+`teardown.ps1` validates the subscription guardrail, disables LAW replication, removes nested DCR associations and other monitoring dependencies, removes the tenant-scoped SLI and Service Group artifacts, and then deletes the resource group. This works for both staged Bicep and one-shot Bicep deployments. Normal Azure soft-delete recovery is preserved, including with `-Force`. To release reserved names through **irreversible data deletion**, explicitly add `-PurgeSoftDeletedResources`. See [permanent cleanup safeguards and permissions](../scripts/README.md#permanent-cleanup-for-same-name-redeployment).
 
 ### Step 2 - Clean up artifacts that live outside the RG
 

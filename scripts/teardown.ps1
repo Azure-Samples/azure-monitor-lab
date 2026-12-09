@@ -36,11 +36,11 @@
   secrets and data after confirmation. Default teardown preserves normal Azure
   soft-delete recovery. Purge protection cannot be bypassed.
 
-.PARAMETER Yes
+.PARAMETER Force
   Approve the displayed cleanup plan without interactive confirmation. Nested
   deletions never prompt again after this approval or the initial DELETE prompt.
   This switch does not enable permanent cleanup; that requires
-  -PurgeSoftDeletedResources as well.
+  -PurgeSoftDeletedResources as well. Yes remains an alias for compatibility.
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -52,7 +52,8 @@ param(
   [string] $FabricWorkspaceName,
   [switch] $KeepEntraApplications,
   [switch] $PurgeSoftDeletedResources,
-  [switch] $Yes,
+  [Alias('Yes')]
+  [switch] $Force,
   [Parameter(ValueFromRemainingArguments)]
   [string[]] $RemainingArguments
 )
@@ -252,7 +253,7 @@ if ($purgeResources.Count) {
   Write-Host 'Preserving normal Azure soft-delete recovery. Reserved names may block same-name redeployment; permanent cleanup requires -PurgeSoftDeletedResources.' -ForegroundColor Yellow
 }
 
-if (-not $Yes) {
+if (-not $Force) {
   Write-Host "The following resource groups match or are managed by workspaces in '$ResourceGroup' and will be cleaned up:" -ForegroundColor Yellow
   $resourceGroupsToDelete | ForEach-Object {
     $suffix = if ($_ -in $monitorManagedResourceGroupNames) { ' (Azure-managed cleanup; no direct deletion)' } else { '' }
