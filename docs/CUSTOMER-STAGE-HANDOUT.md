@@ -43,4 +43,4 @@ This one-pager helps customers decide how far to go in a workshop or pilot. Cost
 - Disks, public IPs, Grafana Standard, Event Hubs, ACR, retained data, and telemetry can continue billing after compute stops.
 - Delete the SRE Agent before an eligible trial ends if the evaluation will not continue.
 - Keep Observability Agent automatic investigations disabled unless AAC consumption is explicitly accepted.
-- Run `./scripts/teardown.ps1 -Yes` when finished, then verify asynchronous resource-group and separately managed resource deletion completes.
+- Run `./scripts/teardown.ps1 -Force` when finished, then verify asynchronous resource-group and separately managed resource deletion completes.

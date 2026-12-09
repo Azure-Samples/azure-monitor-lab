@@ -4093,6 +4093,6 @@ Unlike [scenario 45](#s45), which introduces the existing resource-tier workload
 ./scripts/restore-the-lab.ps1 -ResourceGroup rg-azure-monitor-lab
 
 # Full reset (delete + re-deploy from scratch — ~15 min)
-./scripts/teardown.ps1 -Yes
+./scripts/teardown.ps1 -Force
 ./scripts/deploy.ps1
 ```

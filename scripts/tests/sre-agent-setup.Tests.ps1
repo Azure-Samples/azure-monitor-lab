@@ -14,6 +14,14 @@ $fixture = @{
   SlotName = 'broken'
   SlotReads = 0
   RollbackChecks = 0
+  MissingMonitoringContributor = $false
+  Confirmation = 'GRANT'
+  ConfirmationReads = 0
+  Grants = [Collections.Generic.List[string]]::new()
+}
+function Read-Host {
+  $fixture.ConfirmationReads++
+  return $fixture.Confirmation
 }
 function az {
   $global:LASTEXITCODE = 0
@@ -48,6 +56,15 @@ function az {
       return @(@{ name = $fixture.SlotName }) | ConvertTo-Json -AsArray
     }
     'role assignment' {
+      if ($args[2] -eq 'create') {
+        if ($args[[Array]::IndexOf($args, '--assignee-object-id') + 1] -ne 'connector-principal' -or
+            $args[[Array]::IndexOf($args, '--role') + 1] -ne 'Monitoring Contributor' -or
+            $args[[Array]::IndexOf($args, '--scope') + 1] -ne "/subscriptions/$subscription") {
+          throw 'Unexpected role grant outside the missing connector-role fixture.'
+        }
+        $fixture.Grants.Add('Monitoring Contributor')
+        return
+      }
       if ($args[2] -ne 'list') { throw 'Offline validation must never grant roles.' }
       $roleScope = $args[[Array]::IndexOf($args, '--scope') + 1]
       if ($roleScope -eq $customerId) {
@@ -58,6 +75,7 @@ function az {
       }
       return @(
         foreach ($role in @('Reader', 'Log Analytics Reader', 'Monitoring Reader', 'Monitoring Contributor')) {
+          if ($fixture.MissingMonitoringContributor -and $role -eq 'Monitoring Contributor') { continue }
           @{ roleDefinitionName = $role }
         }
         if ($fixture.RollbackPresent -and $roleScope -eq $customerId) {
@@ -68,9 +86,9 @@ function az {
     default { throw "Unexpected Azure command: $($args -join ' ')" }
   }
 }
-function Invoke-Fixture([switch] $Grant) {
+function Invoke-Fixture([switch] $Grant, [hashtable] $Approval = @{ Force = $true }) {
   & (Join-Path $directory 'scripts/setup-sre-agent.ps1') -SubscriptionId $subscription -ResourceGroup 'rg-test' `
-    -AgentPrincipalId 'action-principal' -GrantMissingRoles:$Grant -Yes 6>&1 | Out-String
+    -AgentPrincipalId 'action-principal' -GrantMissingRoles:$Grant @Approval 6>&1 | Out-String
 }
 function Assert-Failure([scriptblock] $Run, [string] $Pattern) {
   $message = ''
@@ -103,6 +121,31 @@ try {
     throw 'Without a customer app, validation must explicitly skip rollback checks and never inspect the console slots.'
   }
   Write-Output 'PASS: SRE customer selection, exact rollback scope, missing-role reporting, ambiguity, slot API failures and disabled-scenario handling. No Azure calls or grants.'
+  $fixture.MissingMonitoringContributor = $true
+  foreach ($approval in @(@{ Force = $true }, @{ Yes = $true })) {
+    $fixture.Grants.Clear(); $fixture.ConfirmationReads = 0
+    Invoke-Fixture -Approval $approval | Out-Null
+    if ($fixture.Grants.Count -or $fixture.ConfirmationReads) {
+      throw 'Force and legacy Yes alone must remain read-only without GrantMissingRoles.'
+    }
+  }
+  foreach ($approval in @(@{}, @{ Force = $false }, @{ Yes = $false }, @{ Force = $true }, @{ Yes = $true })) {
+    $fixture.Grants.Clear(); $fixture.ConfirmationReads = 0
+    Invoke-Fixture -Grant -Approval $approval | Out-Null
+    $expectedPrompts = if ($approval.Force -or $approval.Yes) { 0 } else { 1 }
+    if ($fixture.Grants.Count -ne 1 -or $fixture.ConfirmationReads -ne $expectedPrompts) {
+      throw 'Force and legacy Yes must skip only GRANT confirmation; omitted and false switches must still prompt.'
+    }
+  }
+  $fixture.Confirmation = 'cancel'
+  foreach ($approval in @(@{}, @{ Force = $false }, @{ Yes = $false })) {
+    $fixture.Grants.Clear(); $fixture.ConfirmationReads = 0
+    Assert-Failure { Invoke-Fixture -Grant -Approval $approval } '*Role assignment cancelled*'
+    if ($fixture.Grants.Count -or $fixture.ConfirmationReads -ne 1) {
+      throw 'Cancelled or explicitly false confirmation switches must never grant roles.'
+    }
+  }
+  Write-Output 'PASS: Force and legacy Yes skip only confirmation; read-only defaults, explicit grant opt-in, false switches and cancellation remain enforced. No Azure calls.'
 } finally {
   Remove-Item -LiteralPath $directory -Recurse -Force
   $global:LASTEXITCODE = $previousExitCode

@@ -495,7 +495,7 @@ The resource group is BYO (Terraform does not own it via data source), so `terra
 
 ### Option A - run the teardown wrapper (recommended)
 
-The wrapper cleans up Azure dependencies before deleting the resource group. This is the same cleanup path used after one-shot or staged Bicep deployments. Normal Azure soft-delete recovery is preserved, including with `-Yes`. Add `-PurgeSoftDeletedResources` only when you want **irreversible deletion** of the lab's Key Vault secrets, Foundry/Cognitive Services account data and Log Analytics logs to release reserved names. See [permanent cleanup safeguards and permissions](../scripts/README.md#permanent-cleanup-for-same-name-redeployment).
+The wrapper cleans up Azure dependencies before deleting the resource group. This is the same cleanup path used after one-shot or staged Bicep deployments. Normal Azure soft-delete recovery is preserved, including with `-Force`. Add `-PurgeSoftDeletedResources` only when you want **irreversible deletion** of the lab's Key Vault secrets, Foundry/Cognitive Services account data and Log Analytics logs to release reserved names. See [permanent cleanup safeguards and permissions](../scripts/README.md#permanent-cleanup-for-same-name-redeployment).
 
 ```powershell
 . ./scripts/lab-config.ps1
@@ -504,7 +504,7 @@ $sub = $config.subscriptionId.ToString()
 $rg = $config.resourceGroup
 az account set --subscription $sub
 az account show --query "{name:name,id:id,tenantId:tenantId}" -o table
-.\scripts\teardown.ps1 -ResourceGroup $rg -Yes
+.\scripts\teardown.ps1 -ResourceGroup $rg -Force
 ```
 
 If you used hand-edited tfvars without `lab.config.json`, set `$sub` and `$rg` manually to the matching Terraform values.
