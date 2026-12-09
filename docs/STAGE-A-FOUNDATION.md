@@ -12,7 +12,7 @@
 | Workspace-based App Insights | `appi-amlab-<suffix>` | Pinned to `law-amlab-appinsights-<suffix>`. Connection string + ikey are used later by App Service and availability tests. |
 | Azure Monitor workspace (Prometheus) | `amw-amlab` | The Prometheus-compatible workspace consumed by AKS Managed Prometheus and Managed Grafana in Stage B. |
 | Data Collection Endpoint | `dce-amlab` (Linux kind) | Required for DCR-based collection on Linux + AMA. |
-| Data Collection Rules | `dcr-amlab-vminsights` (Perf counters + ServiceMap), `dcr-amlab-workspace-transforms` | Inline VM Insights DCR is created here so Stage B VMs can attach to it. Workspace-transforms DCR adds an `AzureActivity` shaping rule. |
+| Data Collection Rules | `dcr-amlab-vminsights` (Perf counters + ServiceMap), `dcr-amlab-workspace-transforms` | Inline VM Insights DCR is created here so Stage B VMs can attach to it. Workspace-transforms DCR is linked through the central LAW's `defaultDataCollectionRuleResourceId` (not a DCR association) and drops informational `AppServicePlatformLogs` once App Service diagnostics arrive in Stage B and the transform activates (up to 60 minutes). |
 | Networking | `vnet-amlab` (with `snet-workload`), `nsg-amlab` | One VNet/subnet shared by all later workloads, plus a baseline NSG. |
 | Storage account | `st<amlab><suffix>` | Diagnostic destination, archive target, flow logs target. Diagnostic settings already point at `law-amlab-central`. |
 | Event Hub namespace | `evhns-amlab-<suffix>` (+ `diagstream` event hub, `RootManageSharedAccessKey`) | Diagnostic streaming target; later used by App Service diagnostics. |

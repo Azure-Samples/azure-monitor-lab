@@ -187,6 +187,9 @@ module workspaceTransforms '../modules/dcr-workspace-transforms.bicep' = {
     location: location
     centralLawId: lawCentral.outputs.id
     centralLawName: lawCentral.outputs.name
+    dailyQuotaGb: dailyCapGb
+    enableReplication: enableLawReplication
+    replicationLocation: lawReplicationLocation
     tags: commonTags
   }
 }

@@ -38,6 +38,57 @@ $mainTemplate = Get-Content -LiteralPath (Join-Path $source 'infra/main.json') -
 $fabricStage = Get-Content -LiteralPath (Join-Path $source 'infra/stages/60-fabric.json') -Raw | ConvertFrom-Json
 $advancedStage = Get-Content -LiteralPath (Join-Path $source 'infra/stages/40-optional-advanced.json') -Raw | ConvertFrom-Json
 $sreStage = Get-Content -LiteralPath (Join-Path $source 'infra/stages/60-sre-agent.json') -Raw | ConvertFrom-Json
+$foundationTemplate = Get-Content -LiteralPath (Join-Path $source 'infra/stages/00-foundation.json') -Raw | ConvertFrom-Json
+foreach ($template in @($mainTemplate, $foundationTemplate)) {
+  $workspaceTransforms = @($template.resources | Where-Object name -eq 'workspace-transforms')
+  $dcr = @($workspaceTransforms.properties.template.resources | Where-Object type -eq 'Microsoft.Insights/dataCollectionRules')
+  $flows = @($dcr.properties.dataFlows)
+  if ($workspaceTransforms.Count -ne 1 -or $dcr.Count -ne 1 -or $dcr.kind -cne 'WorkspaceTransforms' -or
+      $flows.Count -ne 1 -or @($flows[0].streams).Count -ne 1 -or
+      $flows[0].streams[0] -cne 'Microsoft-Table-AppServicePlatformLogs' -or
+      $flows[0].transformKql -cne "source`n| where Level !in~ (`"Informational`", `"Information`", `"Info`")") {
+    throw 'One-shot and staged workspace DCRs must drop only informational App Service platform logs, case-insensitively, without changing retained columns or other tables.'
+  }
+  $binding = @($workspaceTransforms.properties.template.resources | Where-Object name -eq 'workspace-transform-binding')
+  $initialWorkspace = @($template.resources | Where-Object name -eq 'law-central')
+  $boundWorkspace = @($binding.properties.template.resources | Where-Object type -eq 'Microsoft.OperationalInsights/workspaces')
+  $initialLaw = @($initialWorkspace.properties.template.resources | Where-Object type -eq 'Microsoft.OperationalInsights/workspaces')
+  $dcrIdExpression = "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+  if ($binding.Count -ne 1 -or $boundWorkspace.Count -ne 1 -or
+      $binding.properties.parameters.defaultDataCollectionRuleResourceId.value -cne $dcrIdExpression -or
+      $binding.dependsOn -cnotcontains $dcrIdExpression -or
+      $workspaceTransforms.dependsOn -cnotcontains "[resourceId('Microsoft.Resources/deployments', 'law-central')]" -or
+      $boundWorkspace.properties -cnotmatch "'defaultDataCollectionRuleResourceId', parameters\('defaultDataCollectionRuleResourceId'\)" -or
+      $boundWorkspace.properties -cne $initialLaw.properties -or
+      @($workspaceTransforms.properties.template.resources | Where-Object type -eq 'Microsoft.Insights/dataCollectionRuleAssociations').Count -ne 0) {
+    throw 'Workspace transformations must set the workspace default DCR after workspace/DCR creation, not create an ineffective microsoft-default association or replace workspace settings.'
+  }
+  foreach ($setting in @('location', 'dailyQuotaGb', 'tags', 'enableReplication', 'replicationLocation')) {
+    if ($workspaceTransforms.properties.parameters.$setting.value -cne $initialWorkspace.properties.parameters.$setting.value -or
+        $binding.properties.parameters.$setting.value -cne "[parameters('$setting')]") {
+      throw "Workspace transformation binding must preserve the initial workspace setting: $setting."
+    }
+  }
+  if ($binding.properties.parameters.name.value -cne "[parameters('centralLawName')]" -or
+      $workspaceTransforms.properties.parameters.centralLawName.value -cne "[reference(resourceId('Microsoft.Resources/deployments', 'law-central'), '2025-04-01').outputs.name.value]") {
+    throw 'Workspace transformation binding must update the original central workspace, not a second workspace.'
+  }
+  $savedQueries = @($template.resources | Where-Object name -eq 'saved-queries')
+  foreach ($queryName in @('cost-transformation-effect', 'cost-transformation-sample')) {
+    $query = @($savedQueries.properties.template.variables.queries | Where-Object name -eq $queryName)
+    if ($query.Count -ne 1 -or $query[0].query -cnotmatch '(?m)^AppServicePlatformLogs$' -or
+        $query[0].query -match '(?m)^\| where Level' -or
+        $query[0].query -match 'FilteredBy|FilteredAt|AzureActivity') {
+      throw "Saved query $queryName must inspect platform logs without hiding informational rows or relying on nonexistent enrichment columns."
+    }
+    if ($queryName -eq 'cost-transformation-effect' -and
+        ($query[0].query -notmatch 'Inconclusive: no platform logs' -or
+         $query[0].query -notmatch 'compare with an unfiltered baseline')) {
+      throw 'The platform-log check must not treat an empty table or absent informational rows as proof of filtering.'
+    }
+  }
+}
+Write-Output 'PASS: one-shot/staged workspace transforms bind the default DCR without changing workspace settings, filter only informational platform logs, and require source evidence.'
 $sreRbacName = "[format('sre-agent-subscription-rbac-{0}', uniqueString(resourceGroup().id, resourceGroup().location))]"
 foreach ($template in @($mainTemplate, $sreStage)) {
   $sreRbac = @($template.resources | Where-Object { $_.name -eq $sreRbacName })

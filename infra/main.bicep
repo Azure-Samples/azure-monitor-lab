@@ -416,9 +416,7 @@ module dcrVmInsights 'modules/vm-insights-dcr.bicep' = {
 }
 
 // ---------------------------------------------------------------------------------
-// FEATURE 1 — Workspace Transformation DCR on AzureActivity (cost-control demo).
-// Uses real activity-log data already flowing to the central LAW. Filters out
-// noisy "/read" operations + enriches the Properties dynamic column.
+// FEATURE 1 — Drop informational AppServicePlatformLogs at workspace ingestion.
 // ---------------------------------------------------------------------------------
 module workspaceTransforms 'modules/dcr-workspace-transforms.bicep' = {
   name: 'workspace-transforms'
@@ -427,6 +425,9 @@ module workspaceTransforms 'modules/dcr-workspace-transforms.bicep' = {
     location: location
     centralLawId: lawCentral.outputs.id
     centralLawName: lawCentral.outputs.name
+    dailyQuotaGb: dailyCapGb
+    enableReplication: enableLawReplication
+    replicationLocation: lawReplicationLocation
     tags: commonTags
   }
 }

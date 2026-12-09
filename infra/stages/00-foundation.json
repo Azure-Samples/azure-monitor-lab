@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "2034349866292060629"
+      "templateHash": "10166386454344461123"
     }
   },
   "parameters": {
@@ -140,7 +140,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "12920772623927365175"
+              "templateHash": "7817952627087319417"
             }
           },
           "parameters": {
@@ -190,6 +190,13 @@
               "metadata": {
                 "description": "Secondary region for replication (must be a paired region). Required when enableReplication = true."
               }
+            },
+            "defaultDataCollectionRuleResourceId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Workspace transformation DCR resource ID. Set only after the workspace and DCR exist."
+              }
             }
           },
           "resources": [
@@ -199,19 +206,7 @@
               "name": "[parameters('name')]",
               "location": "[parameters('location')]",
               "tags": "[parameters('tags')]",
-              "properties": {
-                "sku": {
-                  "name": "PerGB2018"
-                },
-                "retentionInDays": 30,
-                "workspaceCapping": {
-                  "dailyQuotaGb": "[if(equals(parameters('dailyQuotaGb'), -1), json('-1'), parameters('dailyQuotaGb'))]"
-                },
-                "features": {
-                  "enableLogAccessUsingOnlyResourcePermissions": false
-                },
-                "replication": "[if(parameters('enableReplication'), createObject('enabled', true(), 'location', parameters('replicationLocation')), null())]"
-              }
+              "properties": "[union(createObject('sku', createObject('name', 'PerGB2018'), 'retentionInDays', 30, 'workspaceCapping', createObject('dailyQuotaGb', if(equals(parameters('dailyQuotaGb'), -1), json('-1'), parameters('dailyQuotaGb'))), 'features', createObject('enableLogAccessUsingOnlyResourcePermissions', false()), 'replication', if(parameters('enableReplication'), createObject('enabled', true(), 'location', parameters('replicationLocation')), null())), if(empty(parameters('defaultDataCollectionRuleResourceId')), createObject(), createObject('defaultDataCollectionRuleResourceId', parameters('defaultDataCollectionRuleResourceId'))))]"
             },
             {
               "copy": {
@@ -284,7 +279,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "12920772623927365175"
+              "templateHash": "7817952627087319417"
             }
           },
           "parameters": {
@@ -334,6 +329,13 @@
               "metadata": {
                 "description": "Secondary region for replication (must be a paired region). Required when enableReplication = true."
               }
+            },
+            "defaultDataCollectionRuleResourceId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Workspace transformation DCR resource ID. Set only after the workspace and DCR exist."
+              }
             }
           },
           "resources": [
@@ -343,19 +345,7 @@
               "name": "[parameters('name')]",
               "location": "[parameters('location')]",
               "tags": "[parameters('tags')]",
-              "properties": {
-                "sku": {
-                  "name": "PerGB2018"
-                },
-                "retentionInDays": 30,
-                "workspaceCapping": {
-                  "dailyQuotaGb": "[if(equals(parameters('dailyQuotaGb'), -1), json('-1'), parameters('dailyQuotaGb'))]"
-                },
-                "features": {
-                  "enableLogAccessUsingOnlyResourcePermissions": false
-                },
-                "replication": "[if(parameters('enableReplication'), createObject('enabled', true(), 'location', parameters('replicationLocation')), null())]"
-              }
+              "properties": "[union(createObject('sku', createObject('name', 'PerGB2018'), 'retentionInDays', 30, 'workspaceCapping', createObject('dailyQuotaGb', if(equals(parameters('dailyQuotaGb'), -1), json('-1'), parameters('dailyQuotaGb'))), 'features', createObject('enableLogAccessUsingOnlyResourcePermissions', false()), 'replication', if(parameters('enableReplication'), createObject('enabled', true(), 'location', parameters('replicationLocation')), null())), if(empty(parameters('defaultDataCollectionRuleResourceId')), createObject(), createObject('defaultDataCollectionRuleResourceId', parameters('defaultDataCollectionRuleResourceId'))))]"
             },
             {
               "copy": {
@@ -1740,6 +1730,15 @@
           "centralLawName": {
             "value": "[reference(resourceId('Microsoft.Resources/deployments', 'law-central'), '2025-04-01').outputs.name.value]"
           },
+          "dailyQuotaGb": {
+            "value": "[parameters('dailyCapGb')]"
+          },
+          "enableReplication": {
+            "value": "[parameters('enableLawReplication')]"
+          },
+          "replicationLocation": {
+            "value": "[parameters('lawReplicationLocation')]"
+          },
           "tags": {
             "value": "[variables('commonTags')]"
           }
@@ -1751,7 +1750,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "9833008702036604993"
+              "templateHash": "13834901256715085636"
             }
           },
           "parameters": {
@@ -1770,13 +1769,31 @@
             "centralLawId": {
               "type": "string",
               "metadata": {
-                "description": "Central LAW resource ID (data path target + DCRA scope)."
+                "description": "Central LAW resource ID (data path target)."
               }
             },
             "centralLawName": {
               "type": "string",
               "metadata": {
-                "description": "Central LAW name (needed for the DCRA child resource)."
+                "description": "Central LAW name (needed to set its default transformation DCR)."
+              }
+            },
+            "dailyQuotaGb": {
+              "type": "int",
+              "metadata": {
+                "description": "Central LAW daily ingestion cap, matching its initial deployment."
+              }
+            },
+            "enableReplication": {
+              "type": "bool",
+              "metadata": {
+                "description": "Central LAW replication setting, matching its initial deployment."
+              }
+            },
+            "replicationLocation": {
+              "type": "string",
+              "metadata": {
+                "description": "Central LAW replication region, matching its initial deployment."
               }
             },
             "tags": {
@@ -1807,24 +1824,162 @@
                 "dataFlows": [
                   {
                     "streams": [
-                      "Microsoft-Table-AzureActivity"
+                      "Microsoft-Table-AppServicePlatformLogs"
                     ],
                     "destinations": [
                       "centralLaw"
                     ],
-                    "transformKql": "source\n| where tolower(OperationNameValue) !endswith \"/read\"\n| extend Properties = bag_merge(parse_json(Properties), pack(\"FilteredBy\",\"amlab-workspace-transform\",\"FilteredAt\", tostring(now())))"
+                    "transformKql": "source\n| where Level !in~ (\"Informational\", \"Information\", \"Info\")"
                   }
                 ]
               }
             },
             {
-              "type": "Microsoft.Insights/dataCollectionRuleAssociations",
-              "apiVersion": "2023-03-11",
-              "scope": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('centralLawName'))]",
-              "name": "microsoft-default",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "workspace-transform-binding",
               "properties": {
-                "dataCollectionRuleId": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]",
-                "description": "Workspace transformation DCR (FEATURE 1 cost-control demo)."
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "name": {
+                    "value": "[parameters('centralLawName')]"
+                  },
+                  "location": {
+                    "value": "[parameters('location')]"
+                  },
+                  "dailyQuotaGb": {
+                    "value": "[parameters('dailyQuotaGb')]"
+                  },
+                  "tags": {
+                    "value": "[parameters('tags')]"
+                  },
+                  "enableReplication": {
+                    "value": "[parameters('enableReplication')]"
+                  },
+                  "replicationLocation": {
+                    "value": "[parameters('replicationLocation')]"
+                  },
+                  "defaultDataCollectionRuleResourceId": {
+                    "value": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.49.2.45890",
+                      "templateHash": "7817952627087319417"
+                    }
+                  },
+                  "parameters": {
+                    "name": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Log Analytics workspace name."
+                      }
+                    },
+                    "location": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Region."
+                      }
+                    },
+                    "dailyQuotaGb": {
+                      "type": "int",
+                      "defaultValue": -1,
+                      "metadata": {
+                        "description": "Daily ingestion cap in GB. Set to -1 to disable."
+                      }
+                    },
+                    "tags": {
+                      "type": "object",
+                      "defaultValue": {},
+                      "metadata": {
+                        "description": "Resource tags."
+                      }
+                    },
+                    "solutions": {
+                      "type": "array",
+                      "defaultValue": [],
+                      "metadata": {
+                        "description": "OperationsManagement solutions to install on this workspace (e.g. VMInsights, ContainerInsights)."
+                      }
+                    },
+                    "enableReplication": {
+                      "type": "bool",
+                      "defaultValue": false,
+                      "metadata": {
+                        "description": "Enable LAW cross-region replication. Doubles ingestion cost — default OFF."
+                      }
+                    },
+                    "replicationLocation": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Secondary region for replication (must be a paired region). Required when enableReplication = true."
+                      }
+                    },
+                    "defaultDataCollectionRuleResourceId": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Workspace transformation DCR resource ID. Set only after the workspace and DCR exist."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.OperationalInsights/workspaces",
+                      "apiVersion": "2025-02-01",
+                      "name": "[parameters('name')]",
+                      "location": "[parameters('location')]",
+                      "tags": "[parameters('tags')]",
+                      "properties": "[union(createObject('sku', createObject('name', 'PerGB2018'), 'retentionInDays', 30, 'workspaceCapping', createObject('dailyQuotaGb', if(equals(parameters('dailyQuotaGb'), -1), json('-1'), parameters('dailyQuotaGb'))), 'features', createObject('enableLogAccessUsingOnlyResourcePermissions', false()), 'replication', if(parameters('enableReplication'), createObject('enabled', true(), 'location', parameters('replicationLocation')), null())), if(empty(parameters('defaultDataCollectionRuleResourceId')), createObject(), createObject('defaultDataCollectionRuleResourceId', parameters('defaultDataCollectionRuleResourceId'))))]"
+                    },
+                    {
+                      "copy": {
+                        "name": "sols",
+                        "count": "[length(parameters('solutions'))]"
+                      },
+                      "type": "Microsoft.OperationsManagement/solutions",
+                      "apiVersion": "2015-11-01-preview",
+                      "name": "[format('{0}({1})', parameters('solutions')[copyIndex()], parameters('name'))]",
+                      "location": "[parameters('location')]",
+                      "tags": "[parameters('tags')]",
+                      "properties": {
+                        "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('name'))]"
+                      },
+                      "plan": {
+                        "name": "[format('{0}({1})', parameters('solutions')[copyIndex()], parameters('name'))]",
+                        "promotionCode": "",
+                        "product": "[format('OMSGallery/{0}', parameters('solutions')[copyIndex()])]",
+                        "publisher": "Microsoft"
+                      },
+                      "dependsOn": [
+                        "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('name'))]"
+                      ]
+                    }
+                  ],
+                  "outputs": {
+                    "id": {
+                      "type": "string",
+                      "value": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('name'))]"
+                    },
+                    "name": {
+                      "type": "string",
+                      "value": "[parameters('name')]"
+                    },
+                    "customerId": {
+                      "type": "string",
+                      "value": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('name')), '2025-02-01').customerId]"
+                    }
+                  }
+                }
               },
               "dependsOn": [
                 "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('name'))]"
@@ -2001,7 +2156,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.49.2.45890",
-              "templateHash": "6453741939760409277"
+              "templateHash": "14436882272477068570"
             }
           },
           "parameters": {
@@ -2088,13 +2243,13 @@
               },
               {
                 "name": "cost-transformation-effect",
-                "displayName": "14 — Cost · Workspace Transformation effect on AzureActivity (proof)",
-                "query": "// Proves the FEATURE 1 workspace transformation on AzureActivity.\n// The DCR (dcr-amlab-workspace-transforms) does TWO things to every row:\n//   (a) FILTER:  drops \"/read\" operations (Get / List / Read)   <- saves $$ at ingest.\n//   (b) ENRICH:  adds a \"FilteredBy\" key to the dynamic Properties column.\n//\n// EXPECTED RESULT (single row), after the transform has been active for >= 1 min:\n//   RowsTotal                = the number of AzureActivity rows in last 1h\n//   RowsWithReadOperation    = 0     (filter dropped them at ingest)\n//   RowsWithFilteredBy       = RowsTotal  (the enrich marker is on EVERY kept row)\n//   DistinctOperations       = a short list of non-/read operations\nAzureActivity\n| where TimeGenerated > ago(1h)\n| extend FilteredBy = tostring(parse_json(Properties).FilteredBy)\n| summarize\n    RowsTotal             = count(),\n    RowsWithReadOperation = countif(tolower(OperationNameValue) endswith \"/read\"),\n    RowsWithFilteredBy    = countif(FilteredBy == \"amlab-workspace-transform\"),\n    DistinctOperations    = strcat_array(make_set(OperationNameValue, 10), \", \")"
+                "displayName": "14 — Cost · App Service platform-log filtering check",
+                "query": "// Check newly ingested App Service platform logs after the DCR has propagated.\n// Narrow the time window and _ResourceId to the controlled demo interval/app.\n// Zero informational rows alone is not proof: first record a nonzero unfiltered baseline.\nAppServicePlatformLogs\n| where TimeGenerated > ago(1h)\n| summarize\n    RowsTotal = count(),\n    InformationalRows = countif(Level in~ (\"Informational\", \"Information\", \"Info\")),\n    OtherRows = countif(Level !in~ (\"Informational\", \"Information\", \"Info\")),\n    ObservedLevels = make_set(Level, 10)\n| extend Assessment = case(RowsTotal == 0, \"Inconclusive: no platform logs\", InformationalRows > 0, \"Informational rows present: check time window and DCR\", \"No informational rows observed: compare with an unfiltered baseline\")"
               },
               {
                 "name": "cost-transformation-sample",
-                "displayName": "15 — Cost · Workspace Transformation sample rows (AzureActivity)",
-                "query": "// 20 most recent AzureActivity rows showing the FEATURE 1 transform in action.\n// You should see EVERY row with:\n//   - OperationNameValue does NOT end with \"/read\"    (filter passed)\n//   - Properties.FilteredBy == \"amlab-workspace-transform\"  (enrich ran)\n//   - Properties.FilteredAt is a recent timestamp     (enrich ran, second prop)\nAzureActivity\n| where TimeGenerated > ago(1h)\n| extend FilteredBy = tostring(parse_json(Properties).FilteredBy),\n         FilteredAt = tostring(parse_json(Properties).FilteredAt)\n| project TimeGenerated, Caller, OperationNameValue, ActivityStatusValue, FilteredBy, FilteredAt\n| order by TimeGenerated desc\n| take 20"
+                "displayName": "15 — Cost · Workspace Transformation sample rows (AppServicePlatformLogs)",
+                "query": "// Inspect retained platform logs without filtering Level at query time.\n// The ingestion filter preserves warning/error and all other non-informational levels.\nAppServicePlatformLogs\n| where TimeGenerated > ago(1h)\n| project TimeGenerated, _ResourceId, Level, OperationName, Message, ContainerId\n| order by TimeGenerated desc\n| take 20"
               },
               {
                 "name": "custom-logs-security-audit",

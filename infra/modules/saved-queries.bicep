@@ -83,13 +83,13 @@ var queries = [
   }
   {
     name: 'cost-transformation-effect'
-    displayName: '14 — Cost · Workspace Transformation effect on AzureActivity (proof)'
-    query: '// Proves the FEATURE 1 workspace transformation on AzureActivity.\n// The DCR (dcr-amlab-workspace-transforms) does TWO things to every row:\n//   (a) FILTER:  drops "/read" operations (Get / List / Read)   <- saves $$ at ingest.\n//   (b) ENRICH:  adds a "FilteredBy" key to the dynamic Properties column.\n//\n// EXPECTED RESULT (single row), after the transform has been active for >= 1 min:\n//   RowsTotal                = the number of AzureActivity rows in last 1h\n//   RowsWithReadOperation    = 0     (filter dropped them at ingest)\n//   RowsWithFilteredBy       = RowsTotal  (the enrich marker is on EVERY kept row)\n//   DistinctOperations       = a short list of non-/read operations\nAzureActivity\n| where TimeGenerated > ago(1h)\n| extend FilteredBy = tostring(parse_json(Properties).FilteredBy)\n| summarize\n    RowsTotal             = count(),\n    RowsWithReadOperation = countif(tolower(OperationNameValue) endswith "/read"),\n    RowsWithFilteredBy    = countif(FilteredBy == "amlab-workspace-transform"),\n    DistinctOperations    = strcat_array(make_set(OperationNameValue, 10), ", ")'
+    displayName: '14 — Cost · App Service platform-log filtering check'
+    query: '// Check newly ingested App Service platform logs after the DCR has propagated.\n// Narrow the time window and _ResourceId to the controlled demo interval/app.\n// Zero informational rows alone is not proof: first record a nonzero unfiltered baseline.\nAppServicePlatformLogs\n| where TimeGenerated > ago(1h)\n| summarize\n    RowsTotal = count(),\n    InformationalRows = countif(Level in~ ("Informational", "Information", "Info")),\n    OtherRows = countif(Level !in~ ("Informational", "Information", "Info")),\n    ObservedLevels = make_set(Level, 10)\n| extend Assessment = case(RowsTotal == 0, "Inconclusive: no platform logs", InformationalRows > 0, "Informational rows present: check time window and DCR", "No informational rows observed: compare with an unfiltered baseline")'
   }
   {
     name: 'cost-transformation-sample'
-    displayName: '15 — Cost · Workspace Transformation sample rows (AzureActivity)'
-    query: '// 20 most recent AzureActivity rows showing the FEATURE 1 transform in action.\n// You should see EVERY row with:\n//   - OperationNameValue does NOT end with "/read"    (filter passed)\n//   - Properties.FilteredBy == "amlab-workspace-transform"  (enrich ran)\n//   - Properties.FilteredAt is a recent timestamp     (enrich ran, second prop)\nAzureActivity\n| where TimeGenerated > ago(1h)\n| extend FilteredBy = tostring(parse_json(Properties).FilteredBy),\n         FilteredAt = tostring(parse_json(Properties).FilteredAt)\n| project TimeGenerated, Caller, OperationNameValue, ActivityStatusValue, FilteredBy, FilteredAt\n| order by TimeGenerated desc\n| take 20'
+    displayName: '15 — Cost · Workspace Transformation sample rows (AppServicePlatformLogs)'
+    query: '// Inspect retained platform logs without filtering Level at query time.\n// The ingestion filter preserves warning/error and all other non-informational levels.\nAppServicePlatformLogs\n| where TimeGenerated > ago(1h)\n| project TimeGenerated, _ResourceId, Level, OperationName, Message, ContainerId\n| order by TimeGenerated desc\n| take 20'
   }
   {
     name: 'custom-logs-security-audit'

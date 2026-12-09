@@ -19,11 +19,14 @@ param enableReplication bool = false
 @description('Secondary region for replication (must be a paired region). Required when enableReplication = true.')
 param replicationLocation string = ''
 
+@description('Workspace transformation DCR resource ID. Set only after the workspace and DCR exist.')
+param defaultDataCollectionRuleResourceId string = ''
+
 resource law 'Microsoft.OperationalInsights/workspaces@2025-02-01' = {
   name: name
   location: location
   tags: tags
-  properties: {
+  properties: union({
     sku: {
       name: 'PerGB2018'
     }
@@ -40,7 +43,9 @@ resource law 'Microsoft.OperationalInsights/workspaces@2025-02-01' = {
       enabled: true
       location: replicationLocation
     } : null
-  }
+  }, empty(defaultDataCollectionRuleResourceId) ? {} : {
+    defaultDataCollectionRuleResourceId: defaultDataCollectionRuleResourceId
+  })
 }
 
 resource sols 'Microsoft.OperationsManagement/solutions@2015-11-01-preview' = [for s in solutions: {

@@ -300,95 +300,77 @@ If you have time, ad-hoc additions show the platform's elasticity:
 **Time:** 5 min.
 
 ### Story
-Observability bills come from **ingestion**. The cleanest way to control them is **before** data hits Log Analytics — Data Collection Rule transformations let you `where`, `extend`, `project`, even hash columns in KQL **at ingest**.
+Keep App Service platform warnings and errors without storing informational lifecycle chatter. The lab's **Workspace Transformation DCR** filters the `AppServicePlatformLogs` stream before it reaches the central workspace table:
 
-This lab uses a **Workspace Transformation DCR** — the simplest, lowest-risk variant of the pattern. It applies to data that is *already flowing* into the central LAW (in this case `AzureActivity`), via a special DCR association named `microsoft-default` on the workspace itself. **No agent change. No custom table. No new IAM.**
-
-```
-Azure platform        Workspace Transformation DCR             Log Analytics
-─────────────         ───────────────────────────────          ────────────────
-AzureActivity   ───>  dcr-amlab-workspace-transforms  ───>     AzureActivity table
-   (every                • where /read         (FILTER)              (only the
-    operation)           • bag_merge(Properties,                      surviving
-                            FilteredBy + FilteredAt)  (ENRICH)        rows are billed)
-                         transformKql applied HERE
+```kql
+source
+| where Level !in~ ("Informational", "Information", "Info")
 ```
 
-The `microsoft-default` DCR association on the LAW is the magic that wires this in. It's also fully toggleable — break the link, transforms stop. Restore it, they're back.
+The comparison is case-insensitive. Only those informational severity aliases are dropped; warning, error, critical, debug, empty and unrecognized levels remain unchanged. No columns are added, removed or rewritten. This is ingestion-time filtering, not a query that hides stored records.
+
+[`AppServicePlatformLogs` supports workspace transformations](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/appserviceplatformlogs). The previous `AzureActivity` example was invalid: that table does not support workspace transformations, and Activity Log does not typically record read operations. Absence of `/read` rows was not evidence of filtering.
+
+**Scope:** the central workspace's `properties.defaultDataCollectionRuleResourceId` links it to the DCR. A DCR association named `microsoft-default` does **not** enable workspace transformations. The filter applies to **all App Service platform logs arriving in that workspace**, not just one app. It does not filter `AppServiceHTTPLogs`, application traces, `AzureActivity`, or separate Storage/Event Hub diagnostic copies. Informational platform logs dropped after the change cannot be recovered from this workspace; existing stored rows are unaffected. Review troubleshooting requirements before enabling the filter.
+
+### Prepare before the demo
+
+- Confirm an App Service is sending the `AppServicePlatformLogs` diagnostic category to the **central** workspace. Stage A alone has no App Service events; enable the relevant Stage B workload first. Verify the destination is this resource-specific table rather than `AzureDiagnostics`.
+- Record an **unfiltered baseline with informational rows present** for the selected app. If the filter is already active, use a separately approved, temporary pass-through transform (`source`) on this data flow, then restore the exact filter above. Keep the workspace's default DCR link configured; clearing it would disable every workspace transformation in that DCR.
+- Repeat a controlled platform operation in a disposable demo app, such as a restart, before and after the change. Restarts interrupt the app and do not guarantee every severity; inspect the actual emitted levels first. Ordinary HTTP traffic and `az group show` are not reliable platform-log generators.
+- Allow up to **60 minutes** for transformation activation, plus log delivery. Record separate baseline and filtered UTC windows, excluding the transition interval. A broad query such as `TimeGenerated > ago(10h)` can still return previously stored informational rows; use the recorded post-activation window and inspect `ingestion_time()` for late arrivals. Dropped records are not visible in destination queries, so an empty result or a zero informational count alone is inconclusive. To prove removal, independently confirm that the source or an unfiltered diagnostic copy emitted informational events during the filtered interval, while other platform severities still arrive.
 
 ### Click-path
 
-1. *(Optional)* Show the DCR's `transformKql` so the audience sees the code:
+1. Select the actual resource group, workspace and DCR names from your deployment. Staged names may have generated suffixes:
    ```powershell
-   az resource show -g rg-azure-monitor-lab `
+   $resourceGroup = '<lab-resource-group>'
+   $workspaceName = '<central-workspace-name>'
+   $dcrName = '<workspace-transforms-dcr-name>'
+   $subscriptionId = az account show --query id -o tsv
+   $workspaceId = "/subscriptions/$subscriptionId/resourceGroups/$resourceGroup/providers/Microsoft.OperationalInsights/workspaces/$workspaceName"
+   az resource show -g $resourceGroup `
      --resource-type Microsoft.Insights/dataCollectionRules `
-     -n dcr-amlab-workspace-transforms `
+     -n $dcrName `
      --query "properties.dataFlows[0]" -o json
    ```
    Expected:
    ```json
    {
-     "streams":      [ "Microsoft-Table-AzureActivity" ],
+     "streams":      [ "Microsoft-Table-AppServicePlatformLogs" ],
      "destinations": [ "centralLaw" ],
-     "transformKql": "source\n| where tolower(OperationNameValue) !endswith \"/read\"\n| extend Properties = bag_merge(parse_json(Properties), pack(\"FilteredBy\",\"amlab-workspace-transform\",\"FilteredAt\", tostring(now())))"
+     "transformKql": "source\n| where Level !in~ (\"Informational\", \"Information\", \"Info\")"
    }
    ```
 
-2. Show the **association** wiring the DCR to the LAW (the magic name `microsoft-default`):
+2. Show the workspace's default DCR link:
    ```powershell
-   az monitor data-collection rule association list `
-     --resource "/subscriptions/<your-subscription-id>/resourceGroups/rg-azure-monitor-lab/providers/Microsoft.OperationalInsights/workspaces/law-amlab-central" `
-     --query "[].{name:name, dcr:properties.dataCollectionRuleId}" -o table
+   az resource show --ids $workspaceId `
+     --api-version 2025-02-01 `
+     --query properties.defaultDataCollectionRuleResourceId -o tsv
    ```
-   You should see a `microsoft-default` row pointing at `dcr-amlab-workspace-transforms`.
+   Verify the returned ID points at the selected DCR, whose Log Analytics destination must be this workspace. An empty value means the transform is not linked, even if a DCR association exists. The deployment creates the workspace, then its DCR, then reapplies the same managed workspace settings with the default DCR property; this avoids a circular dependency and preserves the cap, retention, access mode, tags and replication configuration.
 
-3. Wait ~5 min for the next batch of activity-log rows, then in `law-amlab-central` → Logs → Saved searches run **`14 — Cost · Workspace Transformation effect on AzureActivity (proof)`**.
+3. In the central workspace **Logs**, run saved query **`14 — Cost · App Service platform-log filtering check`** for each prepared interval. Replace its default one-hour time filter with the recorded interval and add the selected app's exact `_ResourceId` filter. Interpret the results:
 
-### How to read query 14 (the proof)
+   | Column | Interpretation |
+   |---|---|
+   | `RowsTotal` | Must be nonzero to establish ongoing delivery; zero is inconclusive. |
+   | `InformationalRows` | Nonzero in the unfiltered baseline; zero expected after propagation when the source still emits informational logs. |
+   | `OtherRows` | Shows retained non-informational records; independently check warning/error delivery where emitted. |
+   | `ObservedLevels` | Actual levels observed, not a fabricated list of expected severities. |
+   | `Assessment` | A check requiring baseline/source evidence, never automatic proof of filtering. |
 
-Returns a **single row**. The transform is alive iff:
+4. Run **`15 — Cost · Workspace Transformation sample rows (AppServicePlatformLogs)`** to inspect actual retained messages and severities. Neither saved query filters out informational rows at query time, so unexpected informational records remain visible.
 
-| Column | Expected | What it proves |
-|---|---:|---|
-| `RowsTotal` | > 0 | AzureActivity rows are still flowing — your transform didn't break the stream. |
-| `RowsWithReadOperation` | **0** | Every `/read` operation was dropped at ingest. **This is the cost win.** In real environments, /read activities can be 60-90% of `AzureActivity` volume. |
-| `RowsWithFilteredBy` | Equal to `RowsTotal` | The `bag_merge(Properties, ...)` enrich ran on every row. 100% coverage. |
-| `DistinctOperations` | A list of non-/read operations (write, action, delete) | Sanity check that real-world operations still come through. |
+### Restore and cost caveats
 
-> If `RowsWithReadOperation > 0`, you're seeing rows ingested *before* the transform took effect — the DCR association can take a couple of minutes to propagate. Run the query again with `ago(15m)` instead of `ago(1h)`.
+After a temporary pass-through test, restore the reviewed filter and verify the DCR plus new records again. Redeploying the updated lab restores the declared filtering configuration; it does not restore dropped logs. Do not clear the workspace's default DCR link as a shortcut. Legacy deployments may leave an unused `microsoft-default` association; its presence is not proof of activation and removing it is not required for this repair.
 
-### How to read query 15 (the eyeball check)
+Filtering can reduce stored/ingested volume, but processing charges and other diagnostic destinations can still contribute costs. Measure billable volume and actual pricing; do not infer a savings percentage from row counts alone.
 
-20 most recent `AzureActivity` rows. Look at any single row:
-
-- `OperationNameValue` never ends with `/read` — filter proof.
-- `FilteredBy` is always `"amlab-workspace-transform"` — enrich proof #1.
-- `FilteredAt` is a recent ISO timestamp injected at ingest — enrich proof #2.
-
-### Toggle the transform on/off live
-
-To show "before vs after" cost on the same table, remove the DCR association:
-
-```powershell
-# Save it for later first (so you can restore quickly)
-az monitor data-collection rule association show `
-  --association-name microsoft-default `
-  --resource "/subscriptions/<your-subscription-id>/resourceGroups/rg-azure-monitor-lab/providers/Microsoft.OperationalInsights/workspaces/law-amlab-central" `
-  > C:\temp\dcra.json
-
-# Detach the transform
-az monitor data-collection rule association delete `
-  --association-name microsoft-default `
-  --resource "/subscriptions/<your-subscription-id>/resourceGroups/rg-azure-monitor-lab/providers/Microsoft.OperationalInsights/workspaces/law-amlab-central"
-```
-
-Force a few activity-log events (e.g. `az group show -n rg-azure-monitor-lab`) and within 5–10 min you'll see `/read` rows reappear in `AzureActivity`. To restore, simply re-run `scripts/deploy.ps1` (idempotent — recreates the association).
-
-### Killer line
-> *"Every row we don't ingest is a row we don't pay for. Same DCR pattern, same KQL skill set, end-to-end IaC, and the only switch is one association named `microsoft-default`."*
-
-> **Where to edit a transformation in the portal**
-> `dcr-amlab-workspace-transforms` → top-right **JSON View** button → look for `properties.dataFlows[0].transformKql`. The "Add transformation" UI in the *Data sources* blade only appears for **custom logs / DCE-based** flows, so for workspace transforms the JSON View (or Bicep) is canonical.
+### Demo takeaway
+> *"This is not a query hiding informational messages. The workspace drops them before storage and retains the other platform severities."*
 
 ---
 
