@@ -103,7 +103,7 @@ These tools are not part of the Azure lab infrastructure estimate:
 | Control Center **Stop Lab** | Deallocates VMs/VMSS and stops AKS and the Web App | App Service Plan, Grafana, Event Hubs, ACR, disks/IPs, retained data, telemetry, and optional agents |
 | Stop SRE Agent activity | Active usage can stop | Post-trial always-on AAU allocation |
 | Leave optional agents idle | Usage may fall | Provisioned workspaces, retained data, and any fixed allocations |
-| Delete the resource group with `scripts/teardown.ps1 -Yes` | Resources are requested for deletion | Charges can continue until asynchronous deletion completes; tenant-scoped/shared resources require the documented cleanup path |
+| Delete the resource group with `scripts/teardown.ps1 -Force` | Resources are requested for deletion | Charges can continue until asynchronous deletion completes; tenant-scoped/shared resources require the documented cleanup path |
 
 After teardown, verify the resource group and separately managed agent, replication, diagnostic, and tenant resources are gone before assuming billing has stopped.
 

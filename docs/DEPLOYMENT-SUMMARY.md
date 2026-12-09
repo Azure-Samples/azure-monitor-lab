@@ -124,7 +124,7 @@ az aks get-credentials -g rg-azure-monitor-lab -n aks-amlab --overwrite-existing
 az resource show --ids /subscriptions/<your-subscription-id>/resourceGroups/rg-azure-monitor-lab/providers/Microsoft.Insights/workbooks/<workbook-guid>
 
 # Tear down everything
-./scripts/teardown.ps1 -Yes
+./scripts/teardown.ps1 -Force
 ```
 
 ---

@@ -126,7 +126,7 @@ The Bicep deployment assigns all roles in the table, including subscription-scop
   -GrantMissingRoles
 ```
 
-The script requires typing `GRANT` before it creates role assignments. Use `-Yes` only in controlled automation.
+The script requires typing `GRANT` before it creates role assignments. Use `-Force` only in controlled automation with `-GrantMissingRoles`; `-Force` alone remains read-only. The previous `-Yes` spelling remains a compatibility alias.
 
 ## 4. Verify Azure Monitor
 

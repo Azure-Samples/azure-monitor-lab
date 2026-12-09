@@ -345,9 +345,10 @@ test('cleanup shows one always-visible copy box with the two README teardown com
   assert.equal((cleanupCard.match(/data-copy-command=/g) ?? []).length, 1);
   assert.equal(lifecycle.commands[0].command.split('\n').length, 2);
   assert.match(lifecycle.commands[0].command, /^\$rg = "rg-azure-monitor-lab"/);
-  assert.match(lifecycle.commands[0].command, /\.\/scripts\/teardown\.ps1 -ResourceGroup \$rg -Yes/);
+  assert.match(lifecycle.commands[0].command, /\.\/scripts\/teardown\.ps1 -ResourceGroup \$rg -Force/);
   assert.doesNotMatch(lifecycle.commands[0].command, /-PurgeSoftDeletedResources|-DeleteNetworkWatcherRG|--delete-networkwatcherrg/);
   assert.match(cleanupCard, /skips confirmation/);
+  assert.match(cleanupCard, /<code>-Force<\/code> skips confirmation/);
   assert.match(html, /id="costs"[^>]*data-command-section/);
   assert.match(html, /id="lifecycle-status"[^>]*role="status"[^>]*data-command-status/);
   assert.doesNotMatch(html, /data-cleanup-commands/);

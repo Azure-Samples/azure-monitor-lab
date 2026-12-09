@@ -24,8 +24,9 @@
   Grant any missing documented SRE Agent roles. Without this switch the script
   only reports role status.
 
-.PARAMETER Yes
+.PARAMETER Force
   Skip the GRANT confirmation when used with -GrantMissingRoles.
+  Yes remains an alias for compatibility. This switch alone never grants roles.
 
 .EXAMPLE
   ./scripts/setup-sre-agent.ps1 -SubscriptionId <subscription-id> -ResourceGroup <resource-group>
@@ -40,7 +41,8 @@ param(
   [string] $ResourceGroup,
   [string] $AgentPrincipalId,
   [switch] $GrantMissingRoles,
-  [switch] $Yes
+  [Alias('Yes')]
+  [switch] $Force
 )
 
 $ErrorActionPreference = 'Stop'
@@ -241,7 +243,7 @@ if ($GrantMissingRoles -and $missingRoles.Count -gt 0) {
   if ($ungrantable.Count -gt 0) {
     throw "The slot rollback role assignment is missing. Redeploy the SRE Agent stage with enableSlotFailureScenario=true before using -GrantMissingRoles."
   }
-  if (-not $Yes) {
+  if (-not $Force) {
     Write-Host "`nThe script will create $($missingRoles.Count) role assignment(s)." -ForegroundColor Yellow
     $confirmation = Read-Host "Type GRANT to continue"
     if ($confirmation -cne 'GRANT') {

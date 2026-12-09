@@ -143,7 +143,7 @@ For an independent terminal workflow against the same Azure Monitor evidence, us
 Use the lab teardown so the Observability Agent is deleted explicitly before asynchronous resource-group removal:
 
 ```powershell
-./scripts/teardown.ps1 -Yes
+./scripts/teardown.ps1 -Force
 ```
 
 If retaining the rest of the lab, delete the Observability Agent before its dedicated workspace and remove its Application Insights Monitoring Reader and workspace Issue Contributor assignments. Confirm that no billable investigation is still running.
