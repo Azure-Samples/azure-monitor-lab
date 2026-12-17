@@ -130,6 +130,13 @@ Console setup and generated configuration select the Control Center's matching
 other Application Insights components. Missing or ambiguous targets stop setup
 rather than selecting another application's telemetry.
 
+Cloud Shell completion detects optional features from resources present in the
+selected resource group, not by rereading the original portal checkboxes.
+When the customer application was not deployed, console configuration leaves its
+link empty without querying a guessed Web App name, including when native-command
+errors are terminating. An explicitly named missing customer app or a failed
+lookup of a discovered app still stops setup.
+
 ### Opt-in customer dependencies
 
 `stageToggles.enableCustomerDependencies` defaults to `false`. Enabling it requires

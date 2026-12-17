@@ -7,17 +7,28 @@ $testState.ReverseInventory = $false
 $testState.MissingAppInsights = $false
 $testState.DuplicateAppInsights = $false
 $testState.AmbiguousApps = $false
+$testState.CustomerApp = $false
+$testState.CustomerLookupFails = $false
+$testState.CustomerLookups = [Collections.Generic.List[string]]::new()
+$previousNativeErrorPreference = $PSNativeCommandUseErrorActionPreference
 $resourceBase = '/subscriptions/test-sub/resourceGroups/test-rg/providers'
 
 function az {
   $global:LASTEXITCODE = 0
   if ($args -notcontains '--subscription' -or $args -notcontains 'test-sub') { throw 'Explicit subscription is missing.' }
-  if ($args[0] -eq 'webapp' -and $args[1] -eq 'show' -and -not $testState.CustomerDependencies) { return '' }
+  if ($args[0] -eq 'webapp' -and $args[1] -eq 'show') {
+    $name = $args[[Array]::IndexOf($args, '--name') + 1]
+    $testState.CustomerLookups.Add($name)
+    if ($name -ne 'app-lab-customer' -or (-not $testState.CustomerApp -and -not $testState.CustomerDependencies)) {
+      throw "Unexpected lookup of an absent customer Web App: $name"
+    }
+    if ($testState.CustomerLookupFails) { $global:LASTEXITCODE = 1; return '' }
+    return 'app-lab-customer.azurewebsites.net'
+  }
   if ($testState.CustomerDependencies) {
     if ($args[0] -eq 'deployment' -and $args[1] -eq 'group' -and $args[2] -eq 'show') {
       return @{ enabled = $true; workerName = 'func-test-orders'; workerId = $(if($testState.WrongWorker) {'/subscriptions/other/providers/Microsoft.Web/sites/other-worker'} else {"$resourceBase/Microsoft.Web/sites/func-test-orders"}) } | ConvertTo-Json
     }
-    if ($args[0] -eq 'webapp' -and $args[1] -eq 'show') { return 'app-lab-customer.azurewebsites.net' }
     if ($args[0] -eq 'rest' -and $args -contains 'get') {
       return $(if($testState.WrongModel) {"$resourceBase/Microsoft.Web/sites/unrelated-app"} else {"$resourceBase/Microsoft.Web/sites/app-lab-customer"})
     }
@@ -36,8 +47,10 @@ function az {
       @{ type = 'microsoft.app/agents'; name = 'sre-lab'; id = "$resourceBase/Microsoft.App/agents/sre-lab" },
       @{ type = 'Microsoft.CognitiveServices/accounts/projects'; name = 'foundry/project'; id = "$resourceBase/Microsoft.CognitiveServices/accounts/foundry/projects/project" },
       @{ type = 'Microsoft.Web/sites'; name = 'app-lab'; id = "$resourceBase/Microsoft.Web/sites/app-lab" }
-      if ($testState.CustomerDependencies) {
+      if ($testState.CustomerApp -or $testState.CustomerDependencies) {
         @{ type = 'Microsoft.Web/sites'; name = 'app-lab-customer'; id = "$resourceBase/Microsoft.Web/sites/app-lab-customer" }
+      }
+      if ($testState.CustomerDependencies) {
         @{ type = 'Microsoft.Web/sites'; name = 'func-test-orders'; id = "$resourceBase/Microsoft.Web/sites/func-test-orders" }
         @{ type = 'Microsoft.CloudHealth/healthmodels'; name = 'hm-amlab-customer'; id = "$resourceBase/Microsoft.CloudHealth/healthmodels/hm-amlab-customer" }
       }
@@ -90,6 +103,34 @@ try {
   if ($config.LabConsole.Operations.SubscriptionId -ne 'test-sub') { throw 'Operations subscription context missing.' }
   if ($config.LabConsole.Health.CentralWorkspaceResourceId -ne "$resourceBase/Microsoft.OperationalInsights/workspaces/law-lab-central") { throw 'Central health workspace missing.' }
   if ($config.LabConsole.Health.AppInsightsWorkspaceResourceId -ne "$resourceBase/Microsoft.OperationalInsights/workspaces/law-lab-appinsights") { throw 'Application health workspace association missing.' }
+  foreach ($nativeErrorPreference in @($false, $true)) {
+    $PSNativeCommandUseErrorActionPreference = $nativeErrorPreference
+    & $helper -SubscriptionId test-sub -ResourceGroup test-rg -WebAppName app-lab -CustomerWebAppName '' -OutputPath $output
+    if ((Get-Content -Raw $output | ConvertFrom-Json).LabConsole.Links.CustomerApplication -or $testState.CustomerLookups.Count) {
+      throw 'A customer-disabled deployment must leave its link empty without querying an absent Web App.'
+    }
+    $rejected = $false
+    try { & $helper -SubscriptionId test-sub -ResourceGroup test-rg -WebAppName app-lab -CustomerWebAppName app-lab-customer -OutputPath $output }
+    catch { $rejected = $_.Exception.Message -like '*configured customer Web App*' }
+    if (-not $rejected -or $testState.CustomerLookups.Count) { throw 'An explicitly requested missing customer Web App must fail inventory validation.' }
+    if ($PSNativeCommandUseErrorActionPreference -ne $nativeErrorPreference) { throw 'Customer discovery changed the caller native-command error preference.' }
+  }
+  $PSNativeCommandUseErrorActionPreference = $previousNativeErrorPreference
+  $testState.CustomerApp = $true
+  foreach ($customerArguments in @(@{}, @{ CustomerWebAppName = 'app-lab-customer' })) {
+    & $helper -SubscriptionId test-sub -ResourceGroup test-rg -WebAppName app-lab -OutputPath $output @customerArguments
+    if ((Get-Content -Raw $output | ConvertFrom-Json).LabConsole.Links.CustomerApplication -cne 'https://app-lab-customer.azurewebsites.net/') {
+      throw 'An existing customer Web App must retain its link with or without an explicit name.'
+    }
+    $testState.CustomerLookupFails = $true
+    $rejected = $false
+    try { & $helper -SubscriptionId test-sub -ResourceGroup test-rg -WebAppName app-lab -OutputPath $output @customerArguments }
+    catch { $rejected = $_.Exception.Message -like '*customer Web App*could not be resolved*' }
+    if (-not $rejected) { throw 'A failed lookup of a discovered customer Web App must not be silently ignored.' }
+    $testState.CustomerLookupFails = $false
+  }
+  if ($testState.CustomerLookups.Count -ne 4) { throw 'Customer discovery did not query exactly the expected existing app targets.' }
+  $testState.CustomerApp = $false
   $testState.ExtraAppInsights = $true
   foreach ($reverse in @($false, $true)) {
     $testState.ReverseInventory = $reverse
@@ -173,5 +214,6 @@ try {
   if (-not $caught) { throw 'Inventory failure was not reported.' }
   Write-Host 'PASS: resource discovery, URL safety, missing resources, and CLI failure handling.'
 } finally {
+  $PSNativeCommandUseErrorActionPreference = $previousNativeErrorPreference
   Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue
 }
