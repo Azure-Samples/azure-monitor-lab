@@ -105,7 +105,7 @@ try {
       @{ expectedSubscriptionId = $fixture.Subscription; expectedTenantId = $fixture.Tenant } |
         ConvertTo-Json | Set-Content (Join-Path $root '.azure-target.json')
     } else {
-      Remove-Item -LiteralPath (Join-Path $root '.azure-target.json')
+      Remove-Item -LiteralPath (Join-Path $root '.azure-target.json') -Force
     }
     $fixture.Clock = 0; $fixture.Writes.Clear(); $fixture.AccountSelections.Clear()
     & (Join-Path $scripts 'start-the-lab.ps1') @standaloneParameters | Out-Null
