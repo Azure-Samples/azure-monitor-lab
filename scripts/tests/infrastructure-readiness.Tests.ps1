@@ -8,6 +8,7 @@ foreach ($name in @('start-the-lab.ps1', 'wait-aks-api.ps1')) {
 $fixture = @{
   Subscription = [guid]::NewGuid(); Tenant = [guid]::NewGuid()
   Mode = 'running'; Writes = [Collections.Generic.List[string]]::new()
+  AccountSelections = [Collections.Generic.List[string]]::new()
   Polls = 0; Sleeps = 0; Clock = 0; ApiAttempts = 0; ApiMode = 'ready'
 }
 @{ expectedSubscriptionId = [guid]::NewGuid(); expectedTenantId = [guid]::NewGuid() } |
@@ -25,7 +26,7 @@ function az {
     if ($index -lt 0 -or $args[$index + 1] -ne $fixture.Subscription.ToString()) { throw "Unpinned startup command: $command" }
   }
   switch ($command) {
-    'account set' { return }
+    'account set' { $fixture.AccountSelections.Add($args[[Array]::IndexOf($args, '--subscription') + 1]); return }
     'account show' {
       return @{ id = $fixture.Subscription; tenantId = $(if ($fixture.Mode -eq 'wrong-tenant') { [guid]::NewGuid() } else { $fixture.Tenant }) } | ConvertTo-Json
     }
@@ -97,6 +98,29 @@ try {
     if (($fixture.Writes -join ',') -ne $expectedWrites) { throw "Unexpected startup writes for $mode." }
     if ($mode -eq 'transition' -and ($fixture.Polls -ne 2 -or $fixture.Sleeps -ne 1)) { throw 'Already-running but updating AKS must wait for successful provisioning without another start.' }
   }
+  $fixture.Mode = 'running'
+  $standaloneParameters = @{ ResourceGroup = 'test-rg'; Wait = $true; TimeoutMinutes = 1 }
+  foreach ($useTargetFile in @($true, $false)) {
+    if ($useTargetFile) {
+      @{ expectedSubscriptionId = $fixture.Subscription; expectedTenantId = $fixture.Tenant } |
+        ConvertTo-Json | Set-Content (Join-Path $root '.azure-target.json')
+    } else {
+      Remove-Item -LiteralPath (Join-Path $root '.azure-target.json')
+    }
+    $fixture.Clock = 0; $fixture.Writes.Clear(); $fixture.AccountSelections.Clear()
+    & (Join-Path $scripts 'start-the-lab.ps1') @standaloneParameters | Out-Null
+    $expectedSelections = if ($useTargetFile) { 1 } else { 0 }
+    if ($fixture.AccountSelections.Count -ne $expectedSelections -or $fixture.Writes.Count) { throw 'Standalone startup did not preserve target-file/current-account fallback without resource writes.' }
+  }
+  foreach ($id in @('SubscriptionId', 'TenantId')) {
+    $incompleteParameters = $standaloneParameters.Clone()
+    $incompleteParameters[$id] = $parameters[$id]
+    $failure = ''
+    try { & (Join-Path $scripts 'start-the-lab.ps1') @incompleteParameters | Out-Null } catch { $failure = $_.Exception.Message }
+    if ($failure -ne 'Explicit lab startup requires both subscription and tenant IDs.') { throw "Standalone startup did not reject an unpaired $id`: $failure" }
+  }
+  Write-Output 'PASS: standalone startup preserves target-file/current-account fallback and rejects unpaired explicit IDs.'
+
   $fixture.Mode = 'stopped'
   $fixture.Clock = 0; $fixture.Writes.Clear()
   & (Join-Path $scripts 'start-the-lab.ps1') @parameters -SkipFabric | Out-Null

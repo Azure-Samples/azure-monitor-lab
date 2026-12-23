@@ -27,8 +27,8 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
   [Parameter(Mandatory)] [string] $ResourceGroup,
-  [guid] $SubscriptionId,
-  [guid] $TenantId,
+  [guid] $SubscriptionId = [guid]::Empty,
+  [guid] $TenantId = [guid]::Empty,
   [switch] $SkipFabric,
   [switch] $Wait,
   [ValidateRange(1, 120)]
