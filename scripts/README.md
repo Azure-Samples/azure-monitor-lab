@@ -137,6 +137,32 @@ link empty without querying a guessed Web App name, including when native-comman
 errors are terminating. An explicitly named missing customer app or a failed
 lookup of a discovered app still stops setup.
 
+### Completion startup and readiness
+
+The shared `post-deploy.ps1` used by local `deploy.ps1`, Cloud Shell and staged
+completion first invokes `start-the-lab.ps1 -Wait` with the verified subscription,
+tenant and resource group. It starts stopped VMs, VMSS instances, AKS and Web Apps,
+then waits up to 20 minutes for running states and successful AKS provisioning.
+Already-running resources are not restarted, and an AKS start/update already in
+progress is observed rather than submitted again. Failed/stopping/unknown states,
+quota blocks, command failures and timeout stop completion before package
+publication; they do not trigger infrastructure redeployment.
+
+**Starting resources resumes normal compute charges.** Wrappers also resume the
+lab F2 capacity only when Fabric completion is enabled. Explicit
+`-EnableStageFabric $false` on staged/Cloud Shell completion leaves the capacity
+unchanged. Direct `post-deploy.ps1` callers must pass `-StartFabricCapacity` to
+include it. Startup does not create missing optional resources.
+
+After obtaining AKS credentials, `wait-aks-api.ps1` checks `/readyz` before any
+Kubernetes manifests are applied. DNS/connection/service-unavailable failures
+retry for at most 30 checks (10-second request timeout and 10-second intervals,
+approximately 10 minutes maximum). Authentication/authorization and other
+unexpected failures stop immediately. Persistent failure reports the final
+diagnostic; validation is not disabled and no Kubernetes workload write follows.
+Running-state checks are not a full application or Azure Resource Health audit;
+the existing publication and scenario-specific verification still follows.
+
 ### Opt-in customer dependencies
 
 `stageToggles.enableCustomerDependencies` defaults to `false`. Enabling it requires

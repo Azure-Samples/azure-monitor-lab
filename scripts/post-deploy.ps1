@@ -6,6 +6,15 @@
   Optional pre-resolved connection string. The Cloud Shell wrapper supplies this
   through the core ARM CLI surface to avoid installing the App Insights extension.
 
+.DESCRIPTION
+  Before publication, starts stopped lab compute/Web Apps and waits up to 20
+  minutes for running states. Verifies AKS API readiness before applying manifests.
+  Starting infrastructure resumes its normal charges.
+
+.PARAMETER StartFabricCapacity
+  Also resume and wait for the lab F2 capacity. Wrappers pass their enabled Fabric
+  selection; when omitted, capacities are not queried or resumed.
+
 .PARAMETER CustomerDependencyDeploymentName
   Exact customer infrastructure deployment. If omitted, resolve the latest
   successful deployment whose customer app output matches this storefront.
@@ -23,6 +32,7 @@ param(
   [switch] $ApproveCustomerDependencies = $true,
   [Parameter(Mandatory)] [string] $AksName,
   [Parameter(Mandatory)] [string] $WebAppHost,
+  [switch] $StartFabricCapacity,
   [string] $CentralLawName,
   [string] $AppInsightsConnectionString,
   [switch] $BundleSreMcp,
@@ -55,6 +65,11 @@ if ($SubscriptionId -ne [guid]::Empty) {
 } else {
   throw 'Pass the expected subscription and tenant or provide the lab target configuration before deployment.'
 }
+
+Write-Step 'Checking infrastructure and starting stopped lab resources (compute charges resume)'
+& (Join-Path $PSScriptRoot 'start-the-lab.ps1') `
+  -SubscriptionId $active.id -TenantId $active.tenantId -ResourceGroup $ResourceGroup `
+  -SkipFabric:(-not $StartFabricCapacity) -Wait
 
 $customerWebAppHost = $null
 if ($CustomerWebAppName) {
@@ -213,6 +228,7 @@ if ($CustomerWebAppName) {
 Write-Step "Getting AKS credentials"
 az aks get-credentials --subscription $active.id --resource-group $ResourceGroup --name $AksName --overwrite-existing --output none
 if ($LASTEXITCODE -ne 0) { throw 'Could not obtain the lab Kubernetes credentials.' }
+& (Join-Path $PSScriptRoot 'wait-aks-api.ps1') -AksName $AksName
 
 Write-Step "Applying frontend deployment + service"
 $frontendYaml = Join-Path $PSScriptRoot '..' 'workloads' 'k8s' '01-frontend.yaml'

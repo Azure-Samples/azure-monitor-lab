@@ -52,6 +52,7 @@ locals {
       "scripts/test-customer-dependencies.ps1",
       "scripts/prepare-webapp-package.ps1",
       "scripts/wait-webapp-publication.ps1",
+      "scripts/wait-aks-api.ps1",
       "scripts/prepare-broken-slot.ps1",
       "scripts/write-webapp-console-config.ps1",
       "scripts/initialize-webapp-console.ps1",

@@ -154,6 +154,7 @@ Write-Step "Running App Service and AKS post-deployment setup"
   -ResourceGroup $ResourceGroup `
   -WebAppName $webApp.name `
   -AksName $aks.name `
+  -StartFabricCapacity:$EnableStageFabric `
   -WebAppHost $webAppHost `
   -CustomerWebAppName $customerWebAppName `
   -CustomerDependencyDeploymentName $CustomerDependencyDeploymentName `

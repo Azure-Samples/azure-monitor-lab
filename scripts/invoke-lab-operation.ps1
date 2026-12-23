@@ -246,7 +246,12 @@ try {
   if ($CheckAccessOnly) {
     if ($Operation -in @('start', 'stop', 'cpu')) {
       $runnerPhase = "$Operation resource discovery"
-      $null = & (Join-Path $PSScriptRoot $scripts[$Operation]) -ResourceGroup $ResourceGroup -WhatIf *>&1
+      $discoveryParameters = @{ ResourceGroup = $ResourceGroup; WhatIf = $true }
+      if ($Operation -eq 'start') {
+        $discoveryParameters.SubscriptionId = $SubscriptionId
+        $discoveryParameters.TenantId = $TenantId
+      }
+      $null = & (Join-Path $PSScriptRoot $scripts[$Operation]) @discoveryParameters *>&1
     }
     Write-Output 'Runner prerequisites verified. No lab operation executed.'
     return
@@ -257,7 +262,10 @@ try {
     $parameters.AppInsightsName = $annotationTarget
   }
   switch ($Operation) {
-    'start' { $parameters.Wait = $true; $parameters.TimeoutMinutes = 20 }
+    'start' {
+      $parameters.Wait = $true; $parameters.TimeoutMinutes = 20
+      $parameters.SubscriptionId = $SubscriptionId; $parameters.TenantId = $TenantId
+    }
     'ramp' { $parameters.WebAppName = $apps[0].name; $parameters.WebAppHost = $apps[0].defaultHostName }
     'usage' {
       $parameters.BaseUrl = "https://$($apps[0].defaultHostName)"

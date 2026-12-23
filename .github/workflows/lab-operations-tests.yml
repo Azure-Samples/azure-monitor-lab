@@ -46,6 +46,8 @@ on:
       - 'scripts/remove-lab-entra-identities.ps1'
       - 'scripts/setup-rbac-demo.ps1'
       - 'scripts/wait-webapp-publication.ps1'
+      - 'scripts/wait-aks-api.ps1'
+      - 'scripts/tests/infrastructure-readiness.Tests.ps1'
       - 'scripts/setup-webapp-agent-access.ps1'
       - 'scripts/tests/console-bootstrap.Tests.ps1'
       - 'scripts/tests/console-deployment.Tests.ps1'
@@ -169,6 +171,7 @@ jobs:
           ./scripts/tests/customer-completion.Tests.ps1
           ./scripts/tests/customer-dependencies.Tests.ps1
           ./scripts/tests/webapp-publication.Tests.ps1
+          ./scripts/tests/infrastructure-readiness.Tests.ps1
           ./scripts/tests/ai-traffic.Tests.ps1
           ./scripts/tests/staged-guide.Tests.ps1
           ./scripts/tests/staged-parity.Tests.ps1

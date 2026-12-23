@@ -152,6 +152,7 @@ $postDeploy = Join-Path $PSScriptRoot 'post-deploy.ps1'
   -ResourceGroup $ResourceGroup `
   -WebAppName $webApp.name `
   -AksName $aks.name `
+  -StartFabricCapacity:$EnableStageFabric `
   -WebAppHost $webAppHost `
   -CustomerWebAppName $customerWebAppName `
   -CustomerDependencyDeploymentName $CustomerDependencyDeploymentName `
