@@ -91,14 +91,17 @@ $sreAgents = @($resources | Where-Object { $_.type -ieq 'Microsoft.App/agents' }
 $observabilityAgents = @($resources | Where-Object { $_.type -ieq 'Microsoft.Monitor/observabilityAgents' })
 $projects = @($resources | Where-Object { $_.type -ieq 'Microsoft.CognitiveServices/accounts/projects' })
 $customerAppName = if ($CustomerWebAppName) { $CustomerWebAppName } elseif ($WebAppName) { "$WebAppName-customer" } else { $null }
-if ($customerAppName) {
+$customerAppExists = $customerAppName -and @($apps | Where-Object name -ieq $customerAppName).Count -eq 1
+if ($CustomerWebAppName -and -not $customerAppExists) {
+  throw "The configured customer Web App '$customerAppName' was not uniquely found in this resource group."
+}
+if ($customerAppExists) {
   $customerHost = az webapp show --subscription $SubscriptionId --resource-group $ResourceGroup --name $customerAppName `
     --query defaultHostName --output tsv --only-show-errors
-  if ($LASTEXITCODE -eq 0 -and $customerHost) {
-    $links.CustomerApplication = "https://$customerHost/"
-  } elseif ($CustomerWebAppName) {
-    throw "The configured customer Web App '$customerAppName' could not be resolved."
+  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($customerHost)) {
+    throw "The customer Web App '$customerAppName' could not be resolved."
   }
+  $links.CustomerApplication = "https://$customerHost/"
 }
 $links.SreAgent = $null
 $links.ObservabilityAgent = $null

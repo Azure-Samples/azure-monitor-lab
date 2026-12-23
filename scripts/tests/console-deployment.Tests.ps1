@@ -19,8 +19,10 @@ $fixture = @{
   ObservabilityEnabled = $false; ObservabilityResources = $false; RbacMigrations = 0
   PublicationMode = ''; AksCredentialRequests = 0
   Packages = [Collections.Generic.List[string]]::new()
+  StartupCalls = 0; FailStartup = $false; RequireStartup = $false; InfrastructureReady = $false
+  ApiChecks = 0; KubernetesApplies = 0; ApiReady = $false; FailApi = $false
 }
-foreach ($name in @('deploy.ps1', 'deploy-webapp.ps1', 'post-staged-deploy.ps1', 'post-cloud-shell-deploy.ps1', 'setup-activity-log.ps1', 'wait-webapp-publication.ps1', 'deployment-slot-recovery.ps1', 'lab-config.ps1', 'network-watcher.ps1')) {
+foreach ($name in @('deploy.ps1', 'deploy-webapp.ps1', 'post-staged-deploy.ps1', 'post-cloud-shell-deploy.ps1', 'setup-activity-log.ps1', 'wait-webapp-publication.ps1', 'wait-aks-api.ps1', 'deployment-slot-recovery.ps1', 'lab-config.ps1', 'network-watcher.ps1')) {
   Copy-Item -LiteralPath (Join-Path $source "scripts/$name") -Destination $directory
 }
 @'
@@ -51,12 +53,21 @@ if ($SubscriptionId -ne $fixture.Subscription -or -not (Test-Path -LiteralPath $
 '@ | Set-Content (Join-Path $directory 'prepare-broken-slot.ps1')
 @'
 param([guid]$SubscriptionId, [guid]$TenantId, $ResourceGroup, $WebAppName, $CustomerWebAppName, $AksName, $WebAppHost, $CentralLawName, $ConsoleOperatorObjectIds, $AppInsightsConnectionString,
-  $CustomerDependencyDeploymentName, [switch]$ApproveCustomerDependencies)
+  $CustomerDependencyDeploymentName, [switch]$ApproveCustomerDependencies, [switch]$StartFabricCapacity)
 if ($SubscriptionId -ne $fixture.Subscription -or $TenantId -ne $fixture.Tenant -or $ConsoleOperatorObjectIds[0] -ne $fixture.Operator -or $CustomerWebAppName -ne 'app-amlab-test-customer') { throw 'Deployment wrapper lost the verified target, customer app, or operator inputs.' }
 $fixture.Events.Add('post-deploy')
 $fixture.CustomerApproval = $ApproveCustomerDependencies.IsPresent
 $fixture.CustomerDeploymentName = $CustomerDependencyDeploymentName
+$fixture.StartFabricCapacity = $StartFabricCapacity.IsPresent
 '@ | Set-Content (Join-Path $directory 'post-deploy.ps1')
+@'
+param([guid]$SubscriptionId,[guid]$TenantId,$ResourceGroup,[switch]$Wait,[switch]$SkipFabric)
+if ($SubscriptionId -ne $fixture.Subscription -or $TenantId -ne $fixture.Tenant -or $ResourceGroup -ne 'test-rg' -or -not $Wait) { throw 'Startup lost its verified target or bounded wait.' }
+$fixture.StartupCalls++
+$fixture.InfrastructureReady = $false
+if ($fixture.FailStartup) { throw 'Infrastructure startup failed.' }
+$fixture.InfrastructureReady = $true
+'@ | Set-Content (Join-Path $directory 'start-the-lab.ps1')
 @'
 param($SubscriptionId,$TenantId,$ResourceGroup,$CustomerWebAppName,$DeploymentName,[switch]$ApproveCustomerDependencies)
 if ($CustomerWebAppName -ne 'app-amlab-test-customer') { throw 'Customer completion lost the dedicated storefront.' }
@@ -111,6 +122,7 @@ Copy-Item -LiteralPath (Join-Path $source 'workloads/k8s') -Destination (Join-Pa
 function dotnet {
   $global:LASTEXITCODE = 0
   if ($args[0] -ne 'publish') { throw 'Unexpected dotnet command.' }
+  if ($fixture.RequireStartup -and -not $fixture.InfrastructureReady) { throw 'Publication started before infrastructure readiness.' }
   $versionArgument = @($args | Where-Object { $_ -match '^-p:InformationalVersion=[a-f0-9]{32}$' })
   if ($versionArgument.Count -ne 1 -or $args -notcontains '-p:IncludeSourceRevisionInInformationalVersion=false') { throw 'Publishing must embed a unique application version.' }
   $fixture.DeploymentId = $versionArgument[0].Split('=', 2)[1]
@@ -260,7 +272,20 @@ function Invoke-WebRequest {
   }
   return @{ StatusCode = 200 }
 }
-function kubectl { $global:LASTEXITCODE = 0; if ($args[0] -eq 'get') { return '203.0.113.10' } }
+function kubectl {
+  $global:LASTEXITCODE = 0
+  if ($args -contains '--raw=/readyz') {
+    $fixture.ApiChecks++
+    if ($fixture.FailApi) { $fixture.ApiReady = $false; $global:LASTEXITCODE = 1; return 'Forbidden: readiness access denied' }
+    $fixture.ApiReady = $true
+    return 'ok'
+  }
+  if ($args[0] -eq 'apply') {
+    if (-not $fixture.ApiReady) { throw 'Kubernetes workloads were applied before API readiness.' }
+    $fixture.KubernetesApplies++
+  }
+  if ($args[0] -eq 'get') { return '203.0.113.10' }
+}
 
 try {
   $parameters = @{ SubscriptionId = $fixture.Subscription; TenantId = $fixture.Tenant; ResourceGroup = 'test-rg'; WebAppName = 'app-amlab-test'; ConsoleOperatorObjectIds = @($fixture.Operator) }
@@ -396,6 +421,7 @@ try {
       & (Join-Path $directory $name) -SubscriptionId $fixture.Subscription -ResourceGroup test-rg -ConsoleOperatorObjectIds @($fixture.Operator) @selectionArguments | Out-Null
       $expectedEvents = if ($name -eq 'post-cloud-shell-deploy.ps1') { "login,$($selection.Expected)" } else { $selection.Expected }
       if (($fixture.Events -join ',') -ne $expectedEvents) { throw "$name must follow explicit Fabric selection or deployed resources, not stale config." }
+      if ($fixture.StartFabricCapacity -ne $selection.Expected.EndsWith(',fabric')) { throw "$name lost the Fabric selection for infrastructure startup." }
     }
     $failureArguments = if ($name -eq 'post-cloud-shell-deploy.ps1') { @{ TenantId = $fixture.Tenant } } else { @{} }
     foreach ($failure in @('setup', 'missing-capacity')) {
@@ -544,7 +570,22 @@ if ($fixture.AiSetupFails) { throw 'Traffic startup failed.' }
   }
   $fixture.Events.Clear()
   Copy-Item -LiteralPath (Join-Path $source 'scripts/post-deploy.ps1') -Destination $directory -Force
+  $fixture.RequireStartup = $true
+  $fixture.FailStartup = $true
+  $rejected = $false
+  $uploadsBefore = $fixture.Uploads
+  $aksBefore = $fixture.AksCredentialRequests
+  try { & (Join-Path $directory 'post-deploy.ps1') @parameters -AksName aks-amlab -WebAppHost app-amlab-test.azurewebsites.net | Out-Null }
+  catch { $rejected = $_.Exception.Message -eq 'Infrastructure startup failed.' }
+  if (-not $rejected -or $fixture.Events.Count -or $fixture.Uploads -ne $uploadsBefore -or $fixture.AksCredentialRequests -ne $aksBefore) {
+    throw 'Failed infrastructure readiness must stop before publication, bootstrap or Kubernetes setup.'
+  }
+  $fixture.FailStartup = $false
+  $startupBefore = $fixture.StartupCalls
   & (Join-Path $directory 'post-deploy.ps1') @parameters -AksName aks-amlab -WebAppHost app-amlab-test.azurewebsites.net -CentralLawName law-amlab-central-test | Out-Null
+  if ($fixture.StartupCalls -ne $startupBefore + 1 -or $fixture.ApiChecks -ne 1 -or -not $fixture.KubernetesApplies) {
+    throw 'Shared completion must wait for infrastructure startup and API readiness before workload writes.'
+  }
   if ($fixture.Uploads -ne 2 -or $fixture.VersionChecks -ne 2 -or $fixture.OperatorRoles -ne 1 -or $fixture.CurrentUserLookups) { throw 'Shared deployment did not verify its publication and configure the supplied operator without interactive-user lookup.' }
   $fixture.WebAppQuotaExceeded = $true
   $fixture.Events.Clear()
@@ -692,6 +733,16 @@ throw 'Summary rule setup failed.'
   if (-not $caught -or $caught.Exception.Message -notlike 'Required summary rule helper*') {
     throw 'A missing required summary rule helper must fail completion.'
   }
+  $fixture.FailApi = $true
+  $fixture.Events.Clear()
+  $appliesBefore = $fixture.KubernetesApplies
+  $caught = $null
+  try { & (Join-Path $directory 'post-deploy.ps1') @parameters -AksName aks-amlab -WebAppHost app-amlab-test.azurewebsites.net | Out-Null }
+  catch { $caught = $_ }
+  if (-not $caught -or $caught.Exception.Message -notlike '*AKS*readiness failed*Forbidden*' -or $fixture.KubernetesApplies -ne $appliesBefore) {
+    throw 'Failed AKS API readiness must stop shared completion before any Kubernetes workload write.'
+  }
+  Write-Output 'PASS: shared completion starts infrastructure before publication and rejects failed startup or AKS API readiness before workload writes.'
   Write-Output 'PASS: one-shot/staged/Cloud Shell approval forwarding and shared customer completion after publication, with readiness failures stopping deployment.'
   Write-Output 'PASS: one-shot, app, staged, and Cloud Shell handoffs preserve account/operator inputs, bootstrap before publication, and stop on setup failures. No Azure calls.'
 } finally {

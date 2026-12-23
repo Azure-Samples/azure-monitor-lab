@@ -14,7 +14,10 @@
     - Microsoft Fabric F2    (ARM resume action)
 
   By default, calls return immediately (--no-wait where supported). Pass -Wait
-  to poll until every resource reaches a Running state.
+  to poll until every discovered resource reaches a Running state and AKS
+  provisioning succeeds, including resources already starting or updating.
+  Explicit SubscriptionId and TenantId override the local target file.
+  SkipFabric leaves capacities unchanged when Fabric completion is disabled.
   Pass -WhatIf to perform resource discovery without issuing start commands.
 .EXAMPLE
   ./scripts/start-the-lab.ps1 -ResourceGroup rg-azure-monitor-lab
@@ -24,7 +27,11 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
   [Parameter(Mandatory)] [string] $ResourceGroup,
+  [guid] $SubscriptionId = [guid]::Empty,
+  [guid] $TenantId = [guid]::Empty,
+  [switch] $SkipFabric,
   [switch] $Wait,
+  [ValidateRange(1, 120)]
   [int]    $TimeoutMinutes = 20
 )
 $ErrorActionPreference = 'Stop'
@@ -32,10 +39,17 @@ function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Write-Info($msg) { Write-Host "    $msg" -ForegroundColor DarkGray }
 function Write-Ok($msg)   { Write-Host "    $msg" -ForegroundColor Green }
 
+function Invoke-StartLabAzure {
+  $result = az @args
+  $command = $args[0..1] -join ' '
+  if ($LASTEXITCODE -ne 0) { throw "Azure command '$command' failed while starting the lab (exit code $LASTEXITCODE)." }
+  $result
+}
+
 function Get-VmssInstancePowerStates {
   param([Parameter(Mandatory)] [string] $Name)
 
-  $instanceJson = az vmss list-instances `
+  $instanceJson = Invoke-StartLabAzure vmss list-instances --subscription $active.id `
     --resource-group $ResourceGroup `
     --name $Name `
     --expand instanceView `
@@ -54,20 +68,29 @@ function Get-VmssInstancePowerStates {
 }
 
 # --- Subscription guardrail ----------------------------------------------------
+$expectedSubscription = $null
+$expectedTenant = $null
 $targetFile = Join-Path $PSScriptRoot '..' '.azure-target.json'
-if (Test-Path $targetFile) {
+if ($SubscriptionId -ne [guid]::Empty -or $TenantId -ne [guid]::Empty) {
+  if ($SubscriptionId -eq [guid]::Empty -or $TenantId -eq [guid]::Empty) { throw 'Explicit lab startup requires both subscription and tenant IDs.' }
+  $expectedSubscription = $SubscriptionId.ToString()
+  $expectedTenant = $TenantId.ToString()
+} elseif (Test-Path $targetFile) {
   $target = Get-Content -Raw $targetFile | ConvertFrom-Json
-  az account set --subscription $target.expectedSubscriptionId | Out-Null
-  $active = az account show --query "{id:id, tenantId:tenantId}" -o json | ConvertFrom-Json
-  if ($active.id -ne $target.expectedSubscriptionId -or $active.tenantId -ne $target.expectedTenantId) {
-    throw "BLOCKED: not on allowed lab subscription. Aborting start-the-lab."
-  }
-} else {
-  $active = az account show --query "{id:id, tenantId:tenantId}" -o json | ConvertFrom-Json
+  $expectedSubscription = $target.expectedSubscriptionId
+  $expectedTenant = $target.expectedTenantId
+}
+if ($expectedSubscription) {
+  Invoke-StartLabAzure account set --subscription $expectedSubscription | Out-Null
+}
+$active = Invoke-StartLabAzure account show --query "{id:id, tenantId:tenantId}" -o json | ConvertFrom-Json
+if (-not $active.id -or -not $active.tenantId -or
+    ($expectedSubscription -and ($active.id -ne $expectedSubscription -or $active.tenantId -ne $expectedTenant))) {
+  throw "BLOCKED: not on allowed lab subscription and tenant. Aborting start-the-lab."
 }
 
 # Verify the RG exists before we fan out queries.
-if (-not (az group exists -n $ResourceGroup | ConvertFrom-Json)) {
+if (-not (Invoke-StartLabAzure group exists --subscription $active.id -n $ResourceGroup | ConvertFrom-Json)) {
   throw "Resource group '$ResourceGroup' not found in the active subscription."
 }
 
@@ -76,25 +99,26 @@ $skipped = @{ vm = @(); vmss = @(); aks = @(); webapp = @(); fabric = @() }
 
 # --- 1. Virtual Machines -------------------------------------------------------
 Write-Step "Virtual Machines"
-$vms = az vm list -g $ResourceGroup -d --query "[].{name:name, power:powerState}" -o json | ConvertFrom-Json
+$vms = Invoke-StartLabAzure vm list --subscription $active.id -g $ResourceGroup -d --query "[].{name:name, power:powerState}" -o json | ConvertFrom-Json
 if (-not $vms) { Write-Info "no VMs in $ResourceGroup" }
 foreach ($vm in $vms) {
   if ($vm.power -eq 'VM running') {
     Write-Info "$($vm.name) already running"
     $skipped.vm += $vm.name
-  } else {
+  } elseif ($vm.power -in @('VM stopped', 'VM deallocated')) {
     if ($PSCmdlet.ShouldProcess($vm.name, 'Start virtual machine')) {
       Write-Ok  "starting $($vm.name) (was: $($vm.power))"
-      az vm start -g $ResourceGroup -n $vm.name --no-wait | Out-Null
+      Invoke-StartLabAzure vm start --subscription $active.id -g $ResourceGroup -n $vm.name --no-wait | Out-Null
       $started.vm += $vm.name
     }
-  }
+  } elseif ($vm.power -eq 'VM starting') { Write-Info "$($vm.name) is already starting" }
+  else { throw "VM '$($vm.name)' is in state '$($vm.power)'. Resolve its state before completion." }
 }
 
 # --- 2. VM Scale Sets ----------------------------------------------------------
 Write-Step "VM Scale Sets"
 $vmssPowerStateQuery = "[].{power:instanceView.statuses[?starts_with(code,'PowerState/')].code | [0]}"
-$vmsses = az vmss list -g $ResourceGroup --query "[].name" -o tsv
+$vmsses = Invoke-StartLabAzure vmss list --subscription $active.id -g $ResourceGroup --query "[].name" -o tsv
 if (-not $vmsses) { Write-Info "no VMSS in $ResourceGroup" }
 foreach ($name in $vmsses) {
   # A VMSS has no single power state — count deallocated instances.
@@ -103,10 +127,12 @@ foreach ($name in $vmsses) {
   if ($stoppedCount -eq 0) {
     Write-Info "$name all instances running"
     $skipped.vmss += $name
-  } else {
+  } elseif (@($instances | Where-Object { $_.power -notin @('PowerState/running', 'PowerState/stopped', 'PowerState/deallocated', 'PowerState/starting') }).Count) {
+    throw "VMSS '$name' has instances in an unexpected or stopping state. Resolve their state before completion."
+  } elseif (@($instances | Where-Object { $_.power -in @('PowerState/stopped', 'PowerState/deallocated') }).Count) {
     if ($PSCmdlet.ShouldProcess($name, 'Start virtual machine scale set')) {
       Write-Ok  "starting $name ($stoppedCount/$($instances.Count) instances stopped)"
-      az vmss start -g $ResourceGroup -n $name --no-wait | Out-Null
+      Invoke-StartLabAzure vmss start --subscription $active.id -g $ResourceGroup -n $name --no-wait | Out-Null
       $started.vmss += $name
     }
   }
@@ -114,46 +140,55 @@ foreach ($name in $vmsses) {
 
 # --- 3. AKS clusters -----------------------------------------------------------
 Write-Step "AKS clusters"
-$aksClusters = az aks list -g $ResourceGroup --query "[].{name:name, power:powerState.code, prov:provisioningState}" -o json | ConvertFrom-Json
+$aksClusters = Invoke-StartLabAzure aks list --subscription $active.id -g $ResourceGroup --query "[].{name:name, power:powerState.code, prov:provisioningState}" -o json | ConvertFrom-Json
 if (-not $aksClusters) { Write-Info "no AKS clusters in $ResourceGroup" }
 foreach ($aks in $aksClusters) {
+  if ($aks.prov -in @('Failed', 'Canceled', 'Deleting', 'Stopping')) {
+    throw "AKS '$($aks.name)' is $($aks.power)/$($aks.prov). Inspect its operation before completion; no start was submitted."
+  }
   if ($aks.power -eq 'Running') {
     Write-Info "$($aks.name) already Running"
     $skipped.aks += $aks.name
-  } else {
+  } elseif ($aks.prov -in @('Starting', 'Updating', 'Creating')) {
+    Write-Info "$($aks.name) is already $($aks.prov); waiting without another start"
+  } elseif ($aks.power -eq 'Stopped' -and $aks.prov -eq 'Succeeded') {
     if ($PSCmdlet.ShouldProcess($aks.name, 'Start AKS cluster')) {
       Write-Ok  "starting $($aks.name) (was: $($aks.power))"
-      az aks start -g $ResourceGroup -n $aks.name --no-wait | Out-Null
+      Invoke-StartLabAzure aks start --subscription $active.id -g $ResourceGroup -n $aks.name --no-wait | Out-Null
       $started.aks += $aks.name
     }
-  }
+  } else { throw "AKS '$($aks.name)' has unexpected state '$($aks.power)/$($aks.prov)'. Inspect its operation before completion." }
 }
 
 # --- 4. App Service Web Apps ---------------------------------------------------
 Write-Step "Web Apps"
-$webapps = az webapp list -g $ResourceGroup --query "[].{name:name, state:state}" -o json | ConvertFrom-Json
+$webapps = Invoke-StartLabAzure webapp list --subscription $active.id -g $ResourceGroup --query "[].{name:name, state:state}" -o json | ConvertFrom-Json
 if (-not $webapps) { Write-Info "no Web Apps in $ResourceGroup" }
 foreach ($wa in $webapps) {
   if ($wa.state -eq 'Running') {
     Write-Info "$($wa.name) already Running"
     $skipped.webapp += $wa.name
-  } else {
+  } elseif ($wa.state -eq 'Stopped') {
     if ($PSCmdlet.ShouldProcess($wa.name, 'Start web app')) {
       Write-Ok  "starting $($wa.name) (was: $($wa.state))"
-      az webapp start -g $ResourceGroup -n $wa.name | Out-Null
+      Invoke-StartLabAzure webapp start --subscription $active.id -g $ResourceGroup -n $wa.name | Out-Null
       $started.webapp += $wa.name
     }
-  }
+  } elseif ($wa.state -eq 'Starting') { Write-Info "$($wa.name) is already starting" }
+  else { throw "Web App '$($wa.name)' is in state '$($wa.state)' (possibly quota-blocked). Resolve it before completion." }
 }
 
 # --- 5. Microsoft Fabric capacities -------------------------------------------
 Write-Step "Microsoft Fabric"
-$fabricCapacities = @(az resource list `
+$fabricCapacities = @()
+if (-not $SkipFabric) {
+$fabricCapacities = @(Invoke-StartLabAzure resource list `
   --subscription $active.id `
   --resource-group $ResourceGroup `
   --resource-type Microsoft.Fabric/capacities `
   --query "[].{id:id,name:name,sku:sku.name}" `
   -o json | ConvertFrom-Json)
+}
 if (-not $fabricCapacities) { Write-Info "no Fabric capacities in $ResourceGroup" }
 foreach ($fabric in @($fabricCapacities)) {
   if ($fabric.sku -ne 'F2') {
@@ -162,7 +197,7 @@ foreach ($fabric in @($fabricCapacities)) {
     continue
   }
 
-  $state = az resource show `
+  $state = Invoke-StartLabAzure resource show `
     --subscription $active.id `
     --ids $fabric.id `
     --api-version 2023-11-01 `
@@ -175,7 +210,7 @@ foreach ($fabric in @($fabricCapacities)) {
     if ($PSCmdlet.ShouldProcess($fabric.name, 'Resume billable Fabric F2 capacity')) {
       Write-Ok "resuming $($fabric.name) (was: $state)"
       Write-Host "    Cost warning: F2 billing resumes while this capacity is Active." -ForegroundColor Yellow
-      az rest `
+      Invoke-StartLabAzure rest `
         --method post `
         --url "https://management.azure.com$($fabric.id)/resume?api-version=2023-11-01" `
         --subscription $active.id `
@@ -183,6 +218,8 @@ foreach ($fabric in @($fabricCapacities)) {
       if ($LASTEXITCODE -ne 0) { throw "Failed to resume Fabric capacity '$($fabric.name)'." }
       $started.fabric += $fabric.name
     }
+  } elseif ($state -in @('Resuming', 'Scaling', 'Updating')) {
+    Write-Info "$($fabric.name) is already $state; waiting without another resume"
   } else {
     throw "Fabric capacity '$($fabric.name)' is in unexpected state '$state'. Refusing to issue resume."
   }
@@ -199,8 +236,8 @@ $total = ($started.vm + $started.vmss + $started.aks + $started.webapp + $starte
 $noop  = ($skipped.vm + $skipped.vmss + $skipped.aks + $skipped.webapp + $skipped.fabric).Count
 Write-Host "  Started: $total  ·  Already running: $noop" -ForegroundColor Yellow
 
-if ($total -eq 0) {
-  Write-Host "`n✅ Everything was already running. Nothing to do." -ForegroundColor Green
+if ($total -eq 0 -and -not $Wait) {
+  Write-Host "`nNo new starts needed. Pass -Wait to verify running states, including in-progress operations." -ForegroundColor Green
   return
 }
 
@@ -215,31 +252,35 @@ $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
 while ((Get-Date) -lt $deadline) {
   $pending = @()
 
-  foreach ($n in $started.vm) {
-    $p = az vm get-instance-view -g $ResourceGroup -n $n --query "instanceView.statuses[?starts_with(code,'PowerState/')].displayStatus | [0]" -o tsv
+  foreach ($n in $vms.name) {
+    $p = Invoke-StartLabAzure vm get-instance-view --subscription $active.id -g $ResourceGroup -n $n --query "instanceView.statuses[?starts_with(code,'PowerState/')].displayStatus | [0]" -o tsv
     if ($p -ne 'VM running') { $pending += "vm/$n=$p" }
   }
-  foreach ($n in $started.vmss) {
-    $stoppedCount = (az vmss list-instances -g $ResourceGroup -n $n --expand instanceView --query "$vmssPowerStateQuery | [?power!='PowerState/running'] | length(@)" -o tsv)
+  foreach ($n in $vmsses) {
+    $stoppedCount = (Invoke-StartLabAzure vmss list-instances --subscription $active.id -g $ResourceGroup -n $n --expand instanceView --query "$vmssPowerStateQuery | [?power!='PowerState/running'] | length(@)" -o tsv)
+    if ([string]::IsNullOrWhiteSpace($stoppedCount) -or $stoppedCount -notmatch '^\d+$') { throw "VMSS '$n' did not return a valid running-state count." }
     if ([int]$stoppedCount -gt 0) { $pending += "vmss/$n=$stoppedCount-stopped" }
   }
-  foreach ($n in $started.aks) {
-    $p = az aks show -g $ResourceGroup -n $n --query "powerState.code" -o tsv
-    $s = az aks show -g $ResourceGroup -n $n --query "provisioningState" -o tsv
+  foreach ($n in $aksClusters.name) {
+    $p = Invoke-StartLabAzure aks show --subscription $active.id -g $ResourceGroup -n $n --query "powerState.code" -o tsv
+    $s = Invoke-StartLabAzure aks show --subscription $active.id -g $ResourceGroup -n $n --query "provisioningState" -o tsv
+    if (-not $p -or -not $s -or $s -in @('Failed', 'Canceled', 'Deleting', 'Stopping')) { throw "AKS '$n' is not ready ($p/$s). Inspect its operation before completion." }
     if ($p -ne 'Running' -or $s -ne 'Succeeded') { $pending += "aks/$n=$p/$s" }
   }
-  foreach ($n in $started.webapp) {
-    $p = az webapp show -g $ResourceGroup -n $n --query "state" -o tsv
+  foreach ($n in $webapps.name) {
+    $p = Invoke-StartLabAzure webapp show --subscription $active.id -g $ResourceGroup -n $n --query "state" -o tsv
+    if ($p -notin @('Running', 'Starting', 'Stopped')) { throw "Web App '$n' is not ready ($p). Inspect its state or quota before completion." }
     if ($p -ne 'Running') { $pending += "webapp/$n=$p" }
   }
-  foreach ($n in $started.fabric) {
+  foreach ($n in @($fabricCapacities | Where-Object sku -eq 'F2').name) {
     $fabric = @($fabricCapacities | Where-Object { $_.name -eq $n }) | Select-Object -First 1
-    $state = az resource show `
+    $state = Invoke-StartLabAzure resource show `
       --subscription $active.id `
       --ids $fabric.id `
       --api-version 2023-11-01 `
       --query properties.state `
       -o tsv
+    if ($state -notin @('Active', 'Paused', 'Suspended', 'Resuming', 'Scaling', 'Updating')) { throw "Fabric capacity '$n' is not ready ($state)." }
     if ($state -ne 'Active') { $pending += "fabric/$n=$state" }
   }
 

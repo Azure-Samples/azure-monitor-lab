@@ -435,6 +435,7 @@ $postDeployParameters = @{
   ConsoleOperatorObjectIds = $ConsoleOperatorObjectIds
   CustomerDependencyDeploymentName = $deploymentName
   ApproveCustomerDependencies = $ApproveCustomerDependencies
+  StartFabricCapacity = $fabricEnabled
 }
 if (-not [string]::IsNullOrWhiteSpace($customerWebAppName)) {
   $postDeployParameters.CustomerWebAppName = $customerWebAppName

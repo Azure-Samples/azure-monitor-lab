@@ -129,9 +129,11 @@ function Invoke-FakeAzure {
     'vmss deallocate' { return }
     'aks list' {
       if ($args -contains '[0].name') { return 'test-aks' }
-      if ($fixture.AllResourcesStopped) { return '[{"name":"test-aks","power":"Stopped"}]' }
-      return '[{"name":"test-aks","power":"Running","powerState":{"code":"Running"},"currentKubernetesVersion":"1.33.5"}]'
+      if ($fixture.AllResourcesStopped) { return '[{"name":"test-aks","power":"Stopped","prov":"Succeeded"}]' }
+      return '[{"name":"test-aks","power":"Running","prov":"Succeeded","powerState":{"code":"Running"},"currentKubernetesVersion":"1.33.5"}]'
     }
+    'aks start' { return }
+    'aks show' { if ($args -contains 'powerState.code') { return 'Running' }; return 'Succeeded' }
     'aks install-cli' { return }
     'aks stop' { return }
     'aks get-credentials' {

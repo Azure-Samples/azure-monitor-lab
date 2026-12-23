@@ -121,6 +121,11 @@ The wrapper completes enabled stages and reports remaining manual actions. If AI
 
 **Already partially completed?** Do not blindly rerun setup; follow [partial-completion recovery](docs/POST-DEPLOYMENT.md#recovery-after-partial-completion). After completion, follow the [manual scenario setup](docs/POST-DEPLOYMENT.md) for the demos you need.
 
+Local and Cloud Shell completion automatically start stopped lab compute/Web Apps
+and wait for running states before publication, then verify AKS API readiness
+before applying workloads. This resumes normal compute charges; Fabric is resumed
+only when its completion is enabled. See [startup/readiness behavior](scripts/README.md#completion-startup-and-readiness).
+
 ### Option 2: Scripted one-shot (Bicep / Terraform, full control)
 
 ```powershell
