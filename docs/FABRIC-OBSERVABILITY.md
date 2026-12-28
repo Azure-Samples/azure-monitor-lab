@@ -1,6 +1,40 @@
 # Fabric observability labs
 
-**A dashboard has gone quiet. Did the application stop, did the stream break, or did the capacity pause?** Start with the 15-minute investigation below. Then use the other exercises independently. They extend [scenarios 74-80](DEMO-SCENARIOS.md#s74) without changing deployment or requiring a second capacity.
+**A dashboard has gone quiet. Did the application stop, did the stream break, or did the capacity pause?** Start with the practice dashboard or follow the live investigation below. These exercises extend [scenarios 74-80](DEMO-SCENARIOS.md#s74) without requiring a second capacity.
+
+<a id="practice"></a>
+## Practice after Stage Fabric setup
+
+Leave `seedSampleData` enabled (default). Open **Fabric Observability Labs - SYNTHETIC** in the lab workspace or follow the **F1-F9 synthetic exercises** link in the setup summary. Select a page, answer its title question and inspect the tile query. Each page runs independently on inline KQL data, even if no live events have arrived. No copy/paste, extra workload, admin integration or alert delivery is required. Use an active capacity and an account with dashboard and database access.
+
+| Page | Expected practice result | Compare with live evidence |
+|---|---|---|
+| F1 | Order A reached the destination but returned 503. C has a delivery gap, not proof of a failed order. | [Live Health dashboard](#stream) |
+| F2 | The warehouse scan contributes 80 of 95 CU-seconds in the throttled interval. This is not a model of F2 smoothing. | [Capacity Metrics](#capacity) |
+| F3 | Copy recovered; Pipeline is still failed. | [Latest job state](#workspace) |
+| F4 | Spark waited 8.5 seconds; Warehouse spent 7 seconds executing. | [Native workload views](#workloads) |
+| F5 | AppRequests took 3 seconds to reach the source but was first observed at 120 seconds. Exclude the negative Perf delay. | [Both mirror dashboards](#mirrors) |
+| F6 | Spark has the largest gap (30); check the emitter and mapping first. | [Integration routes](#integrations) |
+| F7 | Report B had an access change and no recorded views. | [Governance review](#governance) |
+| F8 | Only Job B would notify now. No rule or message is sent. | [Alert rehearsal](#alerts) |
+| F9 | Investigate 09:05 across signals. The 09:10 gap coincides with suspension. | [Accelerator selection](#accelerators) |
+
+These are simulations, **not** proof of real monitoring, mirroring, licenses, tenant configuration or deployed accelerators. For live exercises, check each feature's own setup status and prerequisites.
+
+<a id="native"></a>
+## Native demonstrations
+
+Open **Monitor** in Fabric and filter to your lab workspace. These are real executions with training inputs, not production incidents. They do not require Workspace Monitoring. With default sample seeding, look for:
+
+| Item | Evidence |
+|---|---|
+| `LabDemoWait` | Completed pipeline. Inspect the five-second Wait activity and compare its duration with the full run. |
+| `LabDemoFail` | Failed pipeline. Open the Fail activity and locate `LAB_DEMO_001`. Any other failure needs investigation. |
+| `LabDemoSpark` | Completed notebook attached to `LabDemoLakehouse`. Inspect the Spark job and aggregation of 100 generated orders (10 flagged, 90 unflagged). No records are written to the Lakehouse. |
+
+Open `LabDemoInvestigation` in the workspace for editable queries against the streaming database. Compare ingestion rate with recent diagnostics before switching to the separate synthetic correlation tab. The sample jobs do not feed the Azure diagnostics stream. Workspace Monitoring queries require separate collection and new activity after enablement.
+
+## Live and guided exercises
 
 | Question | Exercise | Required access | Real-Time Intelligence (RTI) |
 |---|---|---|---|

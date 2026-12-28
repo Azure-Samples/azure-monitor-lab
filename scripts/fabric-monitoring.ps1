@@ -1,3 +1,50 @@
+function Enable-FabricLabCollection {
+  param([Parameter(Mandatory)] [string] $WorkspaceId)
+
+  $name = 'AzureMonitorLabMonitoring'
+  $path = "workspaces/$WorkspaceId/monitoringItems"
+  $items = @(Get-FabricApiCollection -Path $path)
+  if (-not $items.Count) {
+    $properties = @{
+      '$schema' = 'https://developer.microsoft.com/json-schemas/fabric/item/monitoring/definition/monitoringProperties/1.0.0/schema.json'
+      dataCollectionSettings = @(@{
+        sources = @{ workspaceDiagnostics = @{ mode = 'All' } }
+        destinations = @{ eventhouse = @{ mode = 'Auto' } }
+      })
+    }
+    $null = Ensure-FabricItem -CollectionPath $path -DisplayName $name -CreateBody @{
+      displayName = $name
+      definition = @{ format = 'MonitoringV1'; parts = @(@{
+        path = 'MonitoringProperties.json'; payloadType = 'InlineBase64'
+        payload = ConvertTo-InlineBase64 ($properties | ConvertTo-Json -Depth 10 -Compress)
+      }) }
+    }
+    $items = @(Get-FabricApiCollection -Path $path)
+  }
+  if ($items.Count -ne 1 -or $items[0].displayName -cne $name) {
+    throw 'Expected a single lab Monitoring Item. Review ownership in Fabric; no collection transfer attempted.'
+  }
+  $itemPath = "$path/$($items[0].id)"
+  $definition = Get-FabricDefinitionContent -ItemPath $itemPath -PartPath 'MonitoringProperties.json'
+  $routes = @($definition.dataCollectionSettings)
+  if ($routes.Count -ne 1 -or $routes[0].destinations.eventhouse.mode -ne 'Auto' -or
+      $routes[0].destinations.eventStream -or $definition.operationsAgent.enabled -or
+      $routes[0].sources.workspaceDiagnostics.mode -ne 'All') {
+    throw 'Unexpected monitoring route or agent. Existing settings preserved; review in Fabric.'
+  }
+  $state = Invoke-RestMethod -Method Get -Uri "$fabricApi/$itemPath" -Headers $script:fabricHeaders
+  if ($state.properties.dataCollectionState -eq 'Disabled') {
+    try {
+      $null = Invoke-RestMethod -Method Post -Uri "$fabricApi/$itemPath/enableDataCollection" -Headers $script:fabricHeaders
+    } catch {
+      if ($_.ErrorDetails.Message -notmatch 'WSMDataCollectionDisabledByTenantAdmin') { throw }
+      return [pscustomobject]@{ Feature='Workspace monitoring'; Status='ActionRequired'
+        Detail="Ask the tenant admin to enable 'Allow monitoring data collection', then retry -CollectWorkspaceDiagnostics. $($_.ErrorDetails.Message)" }
+    }
+  }
+  return Get-FabricWorkspaceMonitoringReadiness -WorkspaceId $WorkspaceId
+}
+
 function Get-FabricDefinitionContent {
   param(
     [Parameter(Mandatory)] [string] $ItemPath,

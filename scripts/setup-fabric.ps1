@@ -7,7 +7,11 @@
   then creates or reuses a workspace, Eventhouse, KQL database, and Eventstream.
   It attempts to create the Event Hubs connection and publish the source-to-Eventhouse
   topology using workspace identity and Extended Event Hubs. By default it also
-  provisions both Log Analytics mirrors/dashboards and daily capacity suspension.
+  provisions both Log Analytics mirrors/dashboards, the nine-page synthetic
+  observability dashboard, investigation Queryset and daily capacity suspension.
+  Sample seeding runs two new pipelines (one intentional training failure)
+  and a Spark notebook once. Pass -SeedSampleData:$false to skip samples.
+  -CollectWorkspaceDiagnostics opts into workspace-local monitoring collection.
   Checks existing workspace monitoring and Operations Agent state and reports manual setup steps.
   Tenant settings require a separate administrator opt-in; licensing remains a prerequisite.
 
@@ -30,6 +34,7 @@ param(
   [string] $EventstreamName = 'AzureMonitorEvents',
   [string] $DestinationTableName = 'AzureDiagnosticsRaw',
   [bool] $EnableWorkspaceMonitoring = $true,
+  [switch] $CollectWorkspaceDiagnostics,
   [bool] $EnableOperationsAgent = $true,
   [bool] $SeedSampleData = $true,
   [bool] $EnableMirroring = $true,
@@ -52,6 +57,8 @@ $fabricApi = 'https://api.fabric.microsoft.com/v1'
 . (Join-Path $PSScriptRoot 'fabric-observability.ps1')
 . (Join-Path $PSScriptRoot 'fabric-connections.ps1')
 . (Join-Path $PSScriptRoot 'fabric-mirrored-dashboard.ps1')
+. (Join-Path $PSScriptRoot 'fabric-scenario-dashboard.ps1')
+. (Join-Path $PSScriptRoot 'fabric-native.ps1')
 . (Join-Path $PSScriptRoot 'fabric-monitoring.ps1')
 
 $configPath = Join-Path $PSScriptRoot '..' 'lab.config.json'
@@ -212,7 +219,7 @@ function New-FabricItem {
   }
   if ($operationUrl.StartsWith('/')) { $operationUrl = "https://api.fabric.microsoft.com$operationUrl" }
   Wait-FabricOperation -OperationUrl $operationUrl -OperationId $operationId
-  if ($Path -match '/getDefinition$') {
+  if ($Path -match '/(getDefinition|dataPipelines|notebooks)$') {
     return Invoke-RestMethod -Method Get -Uri "$($operationUrl.TrimEnd('/'))/result" -Headers $script:fabricHeaders
   }
   return $result
@@ -649,7 +656,11 @@ foreach ($feature in @('Workspace monitoring', 'Operations Agent')) {
   }
   try {
     if ($feature -eq 'Workspace monitoring') {
-      $setupResults.Add((Get-FabricWorkspaceMonitoringReadiness -WorkspaceId $workspace.id))
+      if ($CollectWorkspaceDiagnostics) {
+        $setupResults.Add((Enable-FabricLabCollection -WorkspaceId $workspace.id))
+      } else {
+        $setupResults.Add((Get-FabricWorkspaceMonitoringReadiness -WorkspaceId $workspace.id))
+      }
       $setupResults.Add([pscustomobject]@{
         Feature = 'Eventstream activity logging'; Status = 'ActionRequired'
         Detail = "After enabling workspace monitoring manually, check Eventstream '$EventstreamName' > Settings > Monitoring > Log Eventstream activity. Workspace collection alone does not enable per-stream logging. No documented public logging-toggle API is used."
@@ -725,9 +736,14 @@ try {
   } else {
     $setupResults.Add([pscustomobject]@{ Feature = 'Business correlation'; Status = 'Skipped'; Detail = 'Synthetic sample seeding is disabled.' })
   }
+  $dashboardDefinition = New-FabricDashboardDefinition -WorkspaceId $workspace.id -QueryServiceUri $queryServiceUri `
+    -DatabaseId $kqlDatabase.id -DatabaseName $KqlDatabaseName -TableName $DestinationTableName -IncludeSampleData $samplesReady
   try {
-    $dashboardDefinition = New-FabricDashboardDefinition -WorkspaceId $workspace.id -QueryServiceUri $queryServiceUri `
-      -DatabaseId $kqlDatabase.id -DatabaseName $KqlDatabaseName -TableName $DestinationTableName -IncludeSampleData $samplesReady
+    $setupResults.Add((Initialize-FabricInvestigation -WorkspaceId $workspace.id -Dashboard $dashboardDefinition))
+  } catch {
+    $setupResults.Add([pscustomobject]@{ Feature = 'LabDemoInvestigation'; Status = 'Failed'; Detail = (Get-FabricErrorDetail -ErrorRecord $_) })
+  }
+  try {
     $dashboard = Ensure-FabricItem -CollectionPath "workspaces/$($workspace.id)/kqlDashboards" `
       -DisplayName 'Azure Monitor Demo Live Health' -CreateBody @{
         displayName = 'Azure Monitor Demo Live Health'
@@ -742,6 +758,16 @@ try {
   } catch {
     $setupResults.Add([pscustomobject]@{ Feature = 'Real-Time Dashboard'; Status = 'Failed'; Detail = (Get-FabricErrorDetail -ErrorRecord $_) })
   }
+  if ($SeedSampleData) {
+    try {
+      $setupResults.Add((Initialize-FabricScenarioDashboard -WorkspaceId $workspace.id -QueryServiceUri $queryServiceUri `
+        -DatabaseId $kqlDatabase.id -DatabaseName $KqlDatabaseName))
+    } catch {
+      $setupResults.Add([pscustomobject]@{ Feature = 'F1-F9 synthetic exercises'; Status = 'Failed'; Detail = (Get-FabricErrorDetail -ErrorRecord $_) })
+    }
+  } else {
+    $setupResults.Add([pscustomobject]@{ Feature = 'F1-F9 synthetic exercises'; Status = 'Skipped'; Detail = 'Synthetic samples are disabled.' })
+  }
   if ($eventstreamAutomated) {
     $setupResults.Add((Wait-FabricTelemetry -WorkspaceId $workspace.id -EventstreamId $eventstream.id `
       -QueryServiceUri $queryServiceUri -DatabaseName $KqlDatabaseName -TableName $DestinationTableName -TimeoutSeconds $VerificationTimeoutSeconds))
@@ -750,6 +776,10 @@ try {
   }
 } catch {
   $setupResults.Add([pscustomobject]@{ Feature = 'Observability experience'; Status = 'Failed'; Detail = (Get-FabricErrorDetail -ErrorRecord $_) })
+}
+
+if ($SeedSampleData) {
+  foreach ($result in Initialize-FabricNativeLabs -WorkspaceId $workspace.id) { $setupResults.Add($result) }
 }
 
 if ($EnableMirroring) {
@@ -811,6 +841,7 @@ if (-not $eventstreamAutomated) {
   Write-Host "4. Keep local/shared-key authentication disabled. Use -SkipEventstreamConnection to preserve manual topology on rerun."
 }
 Write-Host "`nNext steps: docs/STAGE-FABRIC.md#after-deployps1-checklist" -ForegroundColor Cyan
+if ($SeedSampleData) { Write-Host 'Practice F1-F9: see the synthetic dashboard result below and docs/FABRIC-OBSERVABILITY.md.' }
 Write-Host "Check the results below, open the dashboard and Azure health views, and suspend F2 when finished."
 Write-Host "`nSuspend F2 when idle: ./scripts/suspend-fabric.ps1 -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup" -ForegroundColor Yellow
 Write-FabricSetupSummary -Results $setupResults.ToArray()

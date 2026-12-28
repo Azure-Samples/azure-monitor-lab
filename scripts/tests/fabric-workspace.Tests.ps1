@@ -7,7 +7,7 @@ $null = New-Item -ItemType Directory -Path $directory -Force
 foreach ($name in @('setup-fabric.ps1', 'setup-fabric-cloud-shell.ps1', 'lab-config.ps1')) {
   Copy-Item -LiteralPath (Join-Path $source $name) -Destination $directory
 }
-foreach ($name in @('fabric-observability.ps1', 'fabric-connections.ps1', 'fabric-mirrored-dashboard.ps1', 'fabric-monitoring.ps1')) {
+foreach ($name in @('fabric-observability.ps1', 'fabric-connections.ps1', 'fabric-mirrored-dashboard.ps1', 'fabric-scenario-dashboard.ps1', 'fabric-native.ps1', 'fabric-monitoring.ps1')) {
   Set-Content -LiteralPath (Join-Path $directory $name) -Value ''
 }
 $configPath = Join-Path $root 'lab.config.json'

@@ -54,6 +54,7 @@
         "workspaceName": "",
         "enableWorkspaceMonitoring": true,
         "enableOperationsAgent": true,
+        "_seedSampleDataDocs": "Creates sample rows and the practice dashboard, plus a Lakehouse, Spark notebook and two pipelines. New jobs run once and consume capacity. One intentional training failure (LAB_DEMO_001) may trigger existing alerts.",
         "seedSampleData": true,
         "verificationTimeoutSeconds": 180,
         "enableMirroring": true,
@@ -75,7 +76,7 @@
         "autoSuspendHourUtc": 20,
         "autoSuspendMinuteUtc": 0
       },
-      "_fabricAutomationDocs": "When Stage Fabric is enabled, setup defaults to workspace monitoring with collection enabled, a configured but STOPPED Operations Agent, keyless Event Hubs ingestion, live/central/App Insights dashboards, both Log Analytics mirrors and daily 20:00 UTC suspension. Review/generate the agent playbook and start it in Fabric; existing agent edits/run state are preserved. Per-stream activity logging remains a reported portal action. Tenant admins can separately discover and explicitly enable group-scoped settings with scripts/setup-fabric-tenant.ps1; deployment never changes tenant settings or grants admin privileges. Workspace identity receives event-hub-scoped Data Receiver and source-LAW-scoped custom mirroring roles (read/query and roleAssignments/write). Review Fabric workspace access: Azure Monitor table/row protections do not carry into Fabric. Capacity Metrics installation/licensing/OAuth remain prerequisites. Explicit false settings skip new setup, not disable existing items. Set enableAutoSuspend=false and rerun to disable its schedule without resuming capacity. Suspension uses a managed-identity Logic App outside Terraform state."
+      "_fabricAutomationDocs": "When Stage Fabric is enabled, setup defaults to keyless Event Hubs ingestion, live/central/App Insights dashboards, both Log Analytics mirrors and daily 20:00 UTC suspension. seedSampleData also creates a separate F1-F9 synthetic practice dashboard. Workspace monitoring and Operations Agent flags check existing state only. Configure collection, per-stream logging and agent playbooks manually in Fabric. Tenant admins can separately discover and explicitly enable group-scoped settings with scripts/setup-fabric-tenant.ps1; deployment never changes tenant settings or grants admin privileges. Workspace identity receives event-hub-scoped Data Receiver and source-LAW-scoped custom mirroring roles (read/query and roleAssignments/write). Review Fabric workspace access: Azure Monitor table/row protections do not carry into Fabric. Capacity Metrics installation/licensing/OAuth remain prerequisites. Explicit false settings skip new setup, not disable existing items. Set enableAutoSuspend=false and rerun to disable its schedule without resuming capacity. Suspension uses a managed-identity Logic App outside Terraform state."
     },
     "stageToggles": {
       "enableStageA": true,

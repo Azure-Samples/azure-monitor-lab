@@ -9,6 +9,7 @@ param(
   [string] $NamePrefix = 'amlab',
   [string] $WorkspaceName,
   [bool] $EnableWorkspaceMonitoring = $true,
+  [switch] $CollectWorkspaceDiagnostics,
   [bool] $EnableOperationsAgent = $true,
   [bool] $SeedSampleData = $true,
   [bool] $EnableMirroring = $true,
@@ -31,6 +32,7 @@ $setupParameters = @{
   ResourceGroup = $ResourceGroup
   MaxOperationMinutes = $MaxOperationMinutes
 }
+if ($CollectWorkspaceDiagnostics) { $setupParameters.CollectWorkspaceDiagnostics = $true }
 if ($SkipEventstreamConnection) {
   $setupParameters.SkipEventstreamConnection = $true
 }

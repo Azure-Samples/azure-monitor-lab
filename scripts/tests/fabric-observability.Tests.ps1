@@ -5,6 +5,8 @@ $source = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $source 'scripts/fabric-connections.ps1')
 . (Join-Path $source 'scripts/fabric-monitoring.ps1')
 . (Join-Path $source 'scripts/fabric-mirrored-dashboard.ps1')
+. (Join-Path $source 'scripts/fabric-scenario-dashboard.ps1')
+. (Join-Path $source 'scripts/fabric-native.ps1')
 $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $source 'scripts/setup-fabric.ps1'), [ref]$null, [ref]$errors)
 if ($errors.Count) { throw 'Fabric setup does not parse.' }
@@ -59,10 +61,13 @@ function Reset-Fixture {
   $fixture.MirrorDefinition = $null
   $fixture.Mirrors = @()
   $fixture.Dashboards = @()
+  $fixture.Exercises = [Collections.Generic.List[string]]::new()
   $fixture.MonitoringItems = @()
   $fixture.Agents = @()
   $fixture.MonitoringState = 'Disabled'
   $fixture.Definitions = @{}
+  $fixture.Native = @{}
+  $fixture.Runs = @{}
   $fixture.Now = [datetime]::new(2026, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
   $fixture.SleepSeconds = [Collections.Generic.List[int]]::new()
   $fixture.SourceFailures = 0
@@ -155,6 +160,11 @@ function Invoke-RestMethod {
       return @{ Tables = @((New-Table @('Count') @(,@(5))), (New-Table @('Severity', 'StatusDescription') @(,@(2, 'partial failure')) QueryStatus)) }
     }
     $query = ($Body | ConvertFrom-Json).csl
+    if ($query -match '^(let \w+ = )?datatable\(') {
+      if ($Uri -notlike '*/rest/query') { throw 'Practice queries cannot use management commands.' }
+      $fixture.Exercises.Add($query)
+      return @{ Tables = @((New-Table @('Result') (,@('sample')))) }
+    }
     if ($fixture.CheckRow) {
       if ($Uri -notlike '*/rest/query' -or $query -match '(?m)^\s*\.') { throw 'Evidence checks must be read-only.' }
       return @{ Tables = @((New-Table @('Evidence', 'Attention') (,$fixture.CheckRow))) }
@@ -185,6 +195,36 @@ function Invoke-RestMethod {
     throw "Unexpected KQL: $query"
   }
   if ($Headers.Authorization -ne $script:fabricHeaders.Authorization) { throw 'Wrong Fabric token.' }
+  if ($Uri -match '/(notebooks|lakehouses|dataPipelines|kqlQuerysets)$') {
+    if ($Method -eq 'Get') { return @{ value = @($fixture.Native.Values) } }
+    $request = $Body | ConvertFrom-Json
+    $item = @{ id=[guid]::NewGuid().ToString(); displayName=$request.displayName }
+    $fixture.Native[$item.id] = $item
+    $fixture.Definitions[$item.id] = $request.definition
+    Set-Variable -Name $StatusCodeVariable -Value 201 -Scope 1
+    return $item
+  }
+  if ($Method -eq 'Post' -and $Uri -match '/items/([^/]+)/jobs/instances\?jobType=(Pipeline|RunNotebook)$') {
+    $part = $fixture.Definitions[$Matches[1]].parts[0]
+    $content = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($part.payload)) | ConvertFrom-Json
+    $run = [guid]::NewGuid().ToString()
+    $job = @{ id=$run; status='Completed' }
+    if ($Matches[2] -eq 'RunNotebook') {
+      if ($content.metadata.language_info.name -ne 'python' -or
+          $fixture.Native[$content.metadata.dependencies.lakehouse.default_lakehouse].displayName -ne 'LabDemoLakehouse') {
+        throw 'Invalid Spark language or Lakehouse binding.'
+      }
+    } elseif ($content.properties.activities[0].type -eq 'Fail') {
+      $job.status='Failed'
+      $job.failureReason=@{message=$content.properties.activities[0].typeProperties.message}
+    }
+    $location=($Uri -split '\?')[0] + "/$run"
+    $fixture.Runs[$location]=$job
+    Set-Variable -Name $ResponseHeadersVariable -Value @{Location=$location} -Scope 1
+    Set-Variable -Name $StatusCodeVariable -Value 202 -Scope 1
+    return
+  }
+  if ($Method -eq 'Get' -and $fixture.Runs.ContainsKey($Uri)) { return $fixture.Runs[$Uri] }
   if ($Method -eq 'Get') {
     if ($fixture.FullSetup) {
       switch ($Uri) {
@@ -246,7 +286,8 @@ function Invoke-RestMethod {
     return $item
   }
   if ($Method -eq 'Post' -and ($Uri -like '*/mirroredCatalogs/*/getDefinition' -or $Uri -like '*/kqlDashboards/*/getDefinition' -or
-      $Uri -like '*/monitoringItems/*/getDefinition' -or $Uri -like '*/operationsAgents/*/getDefinition')) {
+      $Uri -like '*/monitoringItems/*/getDefinition' -or $Uri -like '*/operationsAgents/*/getDefinition' -or
+      $Uri -like '*/kqlQuerysets/*/getDefinition')) {
     if ($StatusCodeVariable) { Set-Variable -Name $StatusCodeVariable -Value 200 -Scope 1 }
     return @{ definition = $fixture.Definitions[($Uri -split '/')[-2]] }
   }
@@ -529,7 +570,10 @@ if ($part.path -ne 'MirroredCatalogDefinition.json' -or
 }
 Reset-Fixture
 $fixture.Tables = @()
-if ((Test-Mirror).Status -ne 'ActionRequired' -or $fixture.Mirror) { throw 'Missing source tables must not widen mirroring to all tables.' }
+$emptyMirror = Test-Mirror
+if ($emptyMirror.Status -ne 'ActionRequired' -or $emptyMirror.Detail -notlike '*zero tables*' -or $fixture.Mirror) {
+  throw 'Empty preview discovery must be reported without widening mirroring to all tables.'
+}
 Reset-Fixture
 $fixture.Scopes += @{ fullyQualifiedScope = @('another'); isSelectable = 'Selectable' }
 if ((Test-Mirror).Status -ne 'ActionRequired') { throw 'Ambiguous scopes must require explicit selection.' }
@@ -575,10 +619,40 @@ $fixture.SourceFailureConnectionId = $appConnectionId
 & (Join-Path $source 'scripts/setup-fabric-cloud-shell.ps1') -SubscriptionId '00000000-0000-0000-0000-000000000000' `
   -ResourceGroup rg-fabric-test -WorkspaceName 'Azure Monitor Demo Lab' -SkipEventstreamConnection -EnableMirroring:$true -MirrorConnectionId $connectionId -MirrorTables AzureActivity, Perf `
   -AppInsightsMirrorConnectionId $appConnectionId -AppInsightsMirrorTables AppRequests,AppDependencies,AppExceptions,AppTraces -EnableAutoSuspend:$false -VerificationTimeoutSeconds 1
-if ($fixture.Dashboards.Count -ne 3 -or $fixture.Mirrors.Count -ne 2 -or $fixture.Samples.Count -ne 4) {
+if ($fixture.Dashboards.Count -ne 4 -or $fixture.Mirrors.Count -ne 2 -or $fixture.Samples.Count -ne 4) {
   throw 'Full setup must wire dashboard, synthetic correlation and configured mirroring without manual helper calls.'
 }
-if ($fixture.Delays -ne 18 -or $fixture.SourceFailures -ne 0) {
+$again = @(Initialize-FabricNativeLabs -WorkspaceId workspace)
+if ($fixture.Runs.Count -ne 3 -or @($fixture.Runs.Values | Where-Object status -eq Failed).Count -ne 1 -or
+    @($again | Where-Object Status -eq Skipped).Count -ne 3) { throw 'Expected three one-time training runs, one controlled failure and no reruns.' }
+$practice = $fixture.Dashboards | Where-Object displayName -eq 'Fabric Observability Labs - SYNTHETIC'
+$part = $fixture.Definitions[$practice.id].parts[0]
+$saved = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($part.payload)) | ConvertFrom-Json
+if ($saved.pages.Count -ne 9 -or $saved.tiles.Count -ne 9 -or $saved.autoRefresh.enabled -or
+    @($fixture.Exercises | Sort-Object -Unique).Count -ne 9) { throw 'All nine exercises must execute independently without auto-refresh.' }
+foreach ($index in 1..9) {
+  $page = @($saved.pages | Where-Object name -like "F$index - *")
+  $tile = @($saved.tiles | Where-Object pageId -eq $page[0].id)
+  if ($page.Count -ne 1 -or $tile.Count -ne 1 -or $tile[0].title -notlike 'SYNTHETIC *' -or
+      $tile[0].query -notin $fixture.Exercises) { throw "Missing verified synthetic exercise F$index." }
+}
+$practiceArgs = @{ WorkspaceId = 'workspace'; DatabaseId = '22222222-2222-2222-2222-222222222222'
+  QueryServiceUri = $endpoint; DatabaseName = 'MonitoringTelemetry' }
+$rerun = Initialize-FabricScenarioDashboard @practiceArgs
+if ($fixture.Dashboards.Count -ne 4 -or $rerun.Status -ne 'Verified' -or $rerun.Detail -notlike "*/workspace/list > $($practice.displayName)*") {
+  throw 'Reruns must reuse and verify the saved practice dashboard.'
+}
+$saved.tiles[0].query = 'print unexpected=1'
+$part.payload = ConvertTo-InlineBase64 -Value ($saved | ConvertTo-Json -Depth 15)
+Assert-Failure { Initialize-FabricScenarioDashboard @practiceArgs } '*changed exercise*preserved*'
+if ($fixture.Dashboards.Count -ne 4 -or $fixture.Exercises.Count -ne 18) { throw 'Changed queries must not be executed or overwritten.' }
+$saved.pages = @($saved.pages | Select-Object -Skip 1)
+$part.payload = ConvertTo-InlineBase64 -Value ($saved | ConvertTo-Json -Depth 15)
+Assert-Failure { Initialize-FabricScenarioDashboard @practiceArgs } '*Missing or ambiguous page*F1*'
+$saved.dataSources[0].workspace = 'another-workspace'
+$part.payload = ConvertTo-InlineBase64 -Value ($saved | ConvertTo-Json -Depth 15)
+Assert-Failure { Initialize-FabricScenarioDashboard @practiceArgs } '*database binding*preserved*'
+if ($fixture.Delays -ne (18 + $fixture.Runs.Count) -or $fixture.SourceFailures -ne 0) {
   throw 'Cloud Shell must resume Application Insights mirroring in the same run after source authorization propagates.'
 }
 if ($fixture.MonitoringItems.Count -or $fixture.MonitoringState -ne 'Disabled' -or $fixture.Agents.Count -or
@@ -587,13 +661,18 @@ if ($fixture.MonitoringItems.Count -or $fixture.MonitoringState -ne 'Disabled' -
   throw 'Full setup must not create monitoring/agents or enable collection; those are manual post-deployment steps.'
 }
 Write-Output 'PASS: full setup orchestrates supported experiences and explicitly reports incomplete live ingestion and manual Capacity Metrics installation.'
+$collection = Enable-FabricLabCollection -WorkspaceId workspace
+if ($collection.Status -ne 'Configured' -or $fixture.MonitoringState -ne 'Enabled') { throw 'Explicit collection setup must verify enabled state.' }
+$fixture.MonitoringItems[0].displayName = 'Other'
+Assert-Failure { Enable-FabricLabCollection -WorkspaceId workspace } '*ownership*'
 
 Reset-Fixture
 $fixture.FullSetup = $true
 & (Join-Path $source 'scripts/setup-fabric.ps1') -SubscriptionId '00000000-0000-0000-0000-000000000000' `
   -ResourceGroup rg-fabric-test -WorkspaceName 'Azure Monitor Demo Lab' -SkipEventstreamConnection -EnableMirroring:$false `
   -EnableAutoSuspend:$false -SeedSampleData:$false -EnableWorkspaceMonitoring:$false -EnableOperationsAgent:$false
-if ($fixture.MonitoringItems.Count -or $fixture.Agents.Count -or $fixture.MonitoringState -ne 'Disabled') {
+if ($fixture.MonitoringItems.Count -or $fixture.Agents.Count -or $fixture.MonitoringState -ne 'Disabled' -or
+    $fixture.Dashboards.Count -ne 1 -or $fixture.Exercises.Count -or $fixture.Runs.Count) {
   throw 'Explicit feature opt-outs must skip monitoring/agent API calls without changing existing state.'
 }
 Write-Output 'PASS: full setup honors monitoring and Operations Agent opt-outs.'

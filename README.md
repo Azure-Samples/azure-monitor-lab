@@ -227,7 +227,7 @@ Verify cleanup of any tenant-scoped items too; deleting the Azure resource group
 | Doc | What's in it |
 |---|---|
 | [REFERENCE.md](docs/REFERENCE.md) | Full capability matrix · every deployed resource · demo walkthrough · cost breakdown · folder layout · optional add-ons · troubleshooting |
-| [STAGE-FABRIC.md](docs/STAGE-FABRIC.md) | Optional F2 capacity, keyless Extended Eventstream, three dashboards, dual-workspace mirroring, verification, administrator prerequisites, scheduled suspension, and tenant-item cleanup |
+| [STAGE-FABRIC.md](docs/STAGE-FABRIC.md) | Optional F2 capacity, keyless Extended Eventstream, live and mirrored dashboards, nine ready-to-run synthetic exercises, scheduled suspension and tenant-item cleanup |
 | [Fabric observability labs](docs/FABRIC-OBSERVABILITY.md) | Trace a missing signal, correlate orders, investigate capacity and job failures, compare Azure Monitor integrations, and explore optional workloads with read-only KQL checks |
 | [COST-GUIDE.md](docs/COST-GUIDE.md) | Dated resource inventory · public-rate examples · usage formulas · optional agents · stop-versus-delete guidance |
 | [Lab Control Center](docs/LAB-CONTROL-CENTER.md) | Application guide, screenshot, traffic and agent capabilities, safety boundaries, and links to the guided scenarios |

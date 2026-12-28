@@ -372,6 +372,12 @@ function Initialize-FabricMirror {
     $scopeQuery = (@($leaf.fullyQualifiedScope | ForEach-Object { 'scope=' + [uri]::EscapeDataString($_) }) -join '&')
     Get-FabricApiCollection -Path "$discoveryPath/tables?beta=true&connectionId=$connectionIdValue&$scopeQuery" @discoveryOptions
   })
+  if (-not $available.Count) {
+    return [pscustomobject]@{
+      Feature = 'Azure Monitor mirroring'; Status = 'ActionRequired'
+      Detail = "$DisplayName - Fabric returned zero tables across $($leaves.Count) source namespaces. Check preview availability and source discovery before retrying. No tables mounted."
+    }
+  }
   $mounts = @()
   foreach ($tableName in $Tables) {
     $match = @($available | Where-Object name -ceq $tableName)

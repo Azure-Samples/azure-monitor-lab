@@ -58,6 +58,9 @@ After deployment, `setup-fabric.ps1` creates or reuses:
 - Keyless Event Hubs connection and published **Extended** Eventstream source, default stream and Eventhouse destination
 - Real-Time Dashboard `Azure Monitor Demo Live Health`, bound to the KQL database item GUID, with wide ingestion-rate and parsed recent-telemetry tiles
 - Four explicitly labelled synthetic operational/business events in `LabSampleEvents` and a correlation dashboard tile (unless sample seeding is disabled). These are not real orders, customer activity, or evidence that the live stream works.
+- `LabDemoInvestigation`, a KQL Queryset containing the live dashboard queries and, when seeded, the synthetic correlation query.
+- With `seedSampleData` enabled (default), setup creates `LabDemoLakehouse`, a PySpark notebook and two Data Factory pipelines. **This consumes capacity and deliberately creates one failed training run** visible to monitoring and existing alert rules. No schedules are added. Each new job is submitted once; setup checks for up to about 90 seconds per run, then reports Pending if still running. Reruns preserve existing items and never execute them. Use Monitor to check pending jobs or review an existing item before manually running it. [Expected results](FABRIC-OBSERVABILITY.md#native).
+- A separate **Fabric Observability Labs - SYNTHETIC** dashboard with [nine practice pages and expected results](FABRIC-OBSERVABILITY.md#practice). Setup binds it to the existing lab KQL database, reads back each page and runs its built-in query. No additional tables, capacities, tenant grants, notifications or agents are needed for practice. Automatic refresh is off; query execution still consumes capacity.
 - Azure Monitor connections and explicit mirrored catalogs for **both central and Application Insights Log Analytics**, unless mirroring is explicitly disabled
 - Separate `Azure Monitor Mirrored Logs - Central` and `Azure Monitor Mirrored Logs - Application Insights` dashboards, with numbers, charts, detail tables and source-receipt/freshness metrics
 - A daily **20:00 UTC** suspension schedule for the lab capacity, unless explicitly disabled
@@ -86,7 +89,7 @@ The example config now leaves `workspaceName` blank. Existing nonblank configura
 
 For an existing lab with a custom workspace, continue using its exact name; the capacity ownership check still applies. Default selection prefers an existing scoped workspace over legacy reuse. See [partial-completion recovery](POST-DEPLOYMENT.md#recovery-after-partial-completion) when earlier workloads already succeeded.
 
-Workspace monitoring and Operations Agent are [manual post-deployment steps](#manual-monitoring-and-operations-agent-setup). Setup checks existing collection/run state and reports **ActionRequired** when manual setup is needed; it never creates these items, enables collection, generates a playbook or starts/stops an agent. Existing destinations, instructions, actions, recipient and run state are preserved. Enabled/running state is not proof of fresh telemetry or correct agent behavior. Monitoring adds storage/compute consumption on F2.
+Workspace monitoring and Operations Agent use [readiness checks](#manual-monitoring-and-operations-agent-setup) by default. Only the explicit `-CollectWorkspaceDiagnostics` switch requests workspace collection. Setup never generates a playbook or starts/stops an agent. Monitoring adds storage/compute consumption on F2.
 
 Mirroring and daily suspension default on **within the optional Fabric stage**. Existing explicit `false` values in local config remain opt-outs; update them to adopt these defaults. Both Log Analytics workspaces default to **3 GB/day each**, not a shared 3 GB budget. The cap can still interrupt ingestion; it is not a total-cost limit. No live Azure caps or tenant settings are changed merely by updating these scripts.
 
@@ -175,6 +178,10 @@ Use `-SkipEventstreamConnection` to keep all connection and topology configurati
 
 ### 1. Read the setup result
 
+Open the link in **F1-F9 synthetic exercises**. `Verified` here means all nine saved exercises matched and their queries returned rows, not that a browser rendered the dashboard or a live connector works. The dashboard is created before mirror onboarding and does not depend on incoming traffic. Resolve any separate live setup errors even if practice succeeds.
+
+Existing deployments can rerun setup to add the dashboard. Preserve any edited practice dashboard by renaming it before rerunning if the saved exercises conflict. `fabricAutomation.seedSampleData=false` skips both sample seeding and practice dashboard creation/verification without deleting existing items.
+
 If the terminal says `Eventstream source and Eventhouse destination configured`, continue to step 3.
 
 ### 2. Resolve any reported prerequisite
@@ -224,14 +231,16 @@ In Azure Monitor, open the lab Health Dashboard workbook and confirm the Fabric 
 
 ### Manual monitoring and Operations Agent setup
 
-These features are not configured by deployment. Their readiness checks and guided actions appear in the setup summary unless explicitly disabled.
+Readiness checks and guided actions appear in the setup summary unless explicitly disabled.
 
 **Workspace monitoring**
 
 1. Ask a Fabric tenant admin to enable **Allow monitoring data collection** and the workspace-monitoring prerequisites for your user/group. Deployment never changes tenant settings.
 2. As a workspace admin, open the lab workspace and [configure workspace monitoring](https://learn.microsoft.com/fabric/fundamentals/enable-workspace-monitoring). Reuse an existing monitoring item/destination where appropriate and enable collection. Review the additional storage/capacity cost.
 3. If needed, separately enable **Log Eventstream activity** under `AzureMonitorEvents` > **Settings > Monitoring**.
-4. Confirm fresh monitoring telemetry. Rerunning setup only reads the saved collection state; it does not enable collection or change routes.
+4. Confirm fresh monitoring telemetry. An enabled state alone does not verify data arrival.
+
+Instead of step 2, pass `-CollectWorkspaceDiagnostics` to `setup-fabric.ps1` or its Cloud Shell wrapper with workspace monitoring checks enabled. This creates or reuses `AzureMonitorLabMonitoring` and enables diagnostics for all supported workspace items in its own Eventhouse. It refuses ambiguous ownership, linked destinations, extra Eventstream routes or enabled embedded agents. The Eventhouse mode cannot later be changed in place. A tenant block leaves the item disabled; retry with the switch after administrator approval. No tenant setting is changed.
 
 **Operations Agent**
 
@@ -302,7 +311,7 @@ This helper neither creates groups nor changes their membership, grants administ
 
 | Feature | Automated | Remaining verification/action |
 | --- | --- | --- |
-| Workspace monitoring | Read existing collection state; report manual steps | Tenant admin enables collection prerequisites; workspace admin configures monitoring and enables collection. Confirm fresh telemetry |
+| Workspace monitoring | Read existing state by default; `-CollectWorkspaceDiagnostics` opts into local collection | Tenant admin enables prerequisites. Confirm fresh telemetry |
 | Eventstream activity logging | Report manual steps | After configuring workspace monitoring, enable **Log Eventstream activity** in Eventstream **Settings > Monitoring** |
 | Operations Agent | Read an existing named agent's source/run state; report manual steps | Create/configure in Fabric, generate/review the playbook, then start. The published empty-playbook definition is rejected by the live service; setup does not generate rules or submit it |
 | Tenant prerequisites | Separate explicit admin helper for supported, reviewed group-scoped settings | Administrator authorization, security-group membership, governance/consent decisions and propagation |

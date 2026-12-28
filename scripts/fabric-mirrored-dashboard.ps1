@@ -258,6 +258,6 @@ function Initialize-FabricMirroredDashboard {
   return [pscustomobject]@{
     Feature = "Mirrored dashboard ($($Mirror.DisplayName))"
     Status = $(if ($count -gt 0) { 'Verified' } else { 'Pending' })
-    Detail = "https://app.fabric.microsoft.com/groups/$WorkspaceId/kqlDashboards/$($dashboard.id) : saved queries executed; $count visible records in 24h. Not browser-rendering or end-to-end latency verification."
+    Detail = "https://app.fabric.microsoft.com/groups/$WorkspaceId/list > $($definition.title) : saved queries executed; $count visible records in 24h. Not browser-rendering or end-to-end latency verification."
   }
 }
