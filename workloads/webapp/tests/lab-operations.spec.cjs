@@ -5,7 +5,7 @@ const now = new Date('2026-09-11T12:00:00Z');
 const target = { jobResourceId: '/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-azure-monitor-lab/providers/Microsoft.App/jobs/job-labops-demo', image: 'acrlabopsdemo.azurecr.io/lab-operations@sha256:' + 'a'.repeat(64), subscriptionId: '00000000-0000-0000-0000-000000000000', tenantId: '00000000-0000-0000-0000-000000000000', resourceGroup: 'rg-azure-monitor-lab' };
 const actions = [
   ['start', 'Start Lab', 'start-the-lab.ps1', 'Starts stopped VMs, VMSS instances, AKS, and web apps; resumes the optional Fabric F2 capacity. Running resources and active F2 incur charges.'],
-  ['stop', 'Stop Lab', 'stop-the-lab.ps1', 'Deallocates VMs and VMSS instances, stops AKS, then stops the Web App hosting this Control Center.'],
+  ['stop', 'Stop Lab', 'stop-the-lab.ps1', 'Deallocates VMs and VMSS instances, stops AKS, and stops all other Web Apps in the resource group. This Control Center stays running so you can start the lab again.'],
   ['break', 'Break Lab', 'break-the-lab.ps1', 'Deallocates lab VMs, disrupts the AKS frontend, and increases application failures.'],
   ['restore', 'Restore Lab', 'restore-the-lab.ps1', 'Starts VMs and restores the demo frontend and load generator.'],
   ['ramp', 'Start Load Ramp', 'start-ramp.ps1', 'Replaces the previous ramp job and starts 60 minutes of traffic.'],
@@ -245,6 +245,23 @@ for (const action of actions) {
     await expect.poll(() => calls.approvals).toEqual([{ proposalId, resourceGroup: '', approve: false }]);
   });
 }
+
+test('Copy puts the proposed resource group on the clipboard without confirming or approving', async ({ page }) => {
+  const calls = await prepare(page);
+  await review(page, 'start');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copied = text; } } });
+  });
+  const resourceGroup = page.locator('#operation-preview dt:text-is("Resource group") + dd');
+  await expect(resourceGroup).toContainText(target.resourceGroup);
+  await resourceGroup.getByRole('button', { name: 'Copy resource group name' }).click();
+  const input = page.getByLabel('Confirm resource group');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+  expect(await page.evaluate(() => window.copied)).toBe(target.resourceGroup);
+  await expect(page.getByRole('button', { name: 'Approve & Run' })).toBeDisabled();
+  expect(calls.approvals).toEqual([]);
+});
 
 test('Lab Operations requires target confirmation and consent, then tracks a single independent run', async ({ page }) => {
   const calls = await prepare(page);
