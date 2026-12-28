@@ -104,6 +104,8 @@ Both frontend bundles enrich SDK telemetry items through top-level `baseData.pro
 
 ## Interactions
 
+When reviewing a Lab Operation, select the copy icon beside the **Resource group** name below **Script**. Paste it into **Confirm resource group**, check the consent box, then select **Approve & Run**.
+
 | Control | Endpoint | Result |
 |---|---|---|
 | Check Health | `GET /healthz` | Web app health and browser round-trip latency, not whole-lab health |

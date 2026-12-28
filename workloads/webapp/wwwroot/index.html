@@ -331,8 +331,14 @@
       <div class="dialog-actions"><button type="button" class="button secondary" data-operation-cancel>Cancel</button><button id="operation-review" type="submit" class="button primary"><i data-lucide="scan-line"></i>Review Operation</button></div>
     </form>
     <form id="operation-approve-form" hidden>
-      <div id="operation-preview"></div><p id="operation-expiry" class="history-note"></p>
+      <div id="operation-preview">
+        <span id="operation-resource-group">
+          <span id="operation-resource-name"></span>
+          <button id="operation-copy" type="button" class="icon-button" title="Copy resource group name" aria-label="Copy resource group name"><i data-lucide="copy"></i></button>
+        </span>
+      </div><p id="operation-expiry" class="history-note"></p>
       <label>Confirm resource group<input id="operation-target-confirm" type="text" autocomplete="off" required></label>
+      <span id="operation-copy-status" class="history-note" role="status"></span>
       <label class="consent"><input id="operation-consent" type="checkbox" required>I approve these changes and associated Azure charges.</label>
       <p class="history-note">The job runs independently. Cancellation does not undo completed changes or stop already-submitted Azure workloads.</p>
       <div class="dialog-actions"><button type="button" class="button secondary" data-operation-cancel>Cancel</button><button id="operation-approve" type="submit" class="button primary" disabled><i data-lucide="check"></i>Approve &amp; Run</button></div>

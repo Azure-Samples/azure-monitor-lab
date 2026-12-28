@@ -4,7 +4,9 @@
 .DESCRIPTION
   Cost-control counterpart to start-the-lab.ps1. Idempotently deallocates VMs
   and VMSS instances, stops AKS, and stops Web Apps in the selected resource
-  group. The Web App is stopped last because it hosts the Control Center.
+  group except the Control Center host. The runner supplies LAB_WEB_APP_NAME.
+  For standalone use, pass -ControlCenterWebAppName to protect that app;
+  without either value, all Web Apps are included.
 
   This reduces compute consumption but does not eliminate all charges. App
   Service Plan, managed disks, public IPs, Grafana, Event Hubs, ACR, stored
@@ -16,7 +18,8 @@
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
-  [Parameter(Mandatory)] [string] $ResourceGroup
+  [Parameter(Mandatory)] [string] $ResourceGroup,
+  [string] $ControlCenterWebAppName = $env:LAB_WEB_APP_NAME
 )
 $ErrorActionPreference = 'Stop'
 function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
@@ -89,11 +92,15 @@ Write-Step 'Web Apps'
 $webapps = az webapp list -g $ResourceGroup --query "[].{name:name, state:state}" -o json | ConvertFrom-Json
 if (-not $webapps) { Write-Info "no Web Apps in $ResourceGroup" }
 foreach ($webapp in $webapps) {
+  if ($webapp.name -eq $ControlCenterWebAppName) {
+    Write-Info "leaving Control Center host $($webapp.name) unchanged"
+    continue
+  }
   if ($webapp.state -eq 'Stopped') {
     Write-Info "$($webapp.name) already Stopped"
     $skipped.webapp += $webapp.name
   } elseif ($PSCmdlet.ShouldProcess($webapp.name, 'Stop web app')) {
-    Write-Ok "stopping $($webapp.name) last; the Control Center will become unavailable"
+    Write-Ok "stopping $($webapp.name)"
     az webapp stop -g $ResourceGroup -n $webapp.name | Out-Null
     $stopped.webapp += $webapp.name
   }

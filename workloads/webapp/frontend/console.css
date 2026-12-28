@@ -206,6 +206,10 @@ dialog p { font-size: 13px; color: #53636e; line-height: 1.7; margin-bottom: 14p
 .operation-run-link { display: inline-flex; padding: 8px 0; font-size: 12px; }
 #operation-dialog { max-width: 620px; max-height: calc(100dvh - 32px); overflow-y: auto; }
 #operation-dialog h2 { margin-top: 0; }
+#operation-resource-group { display: flex; align-items: center; gap: 2px; }
+#operation-copy { width: 24px; height: 24px; margin-block: -3px; padding: 0; border: 0; color: var(--muted); }
+#operation-copy svg { width: 13px; height: 13px; }
+#operation-copy:is(:hover, :focus-visible) { color: var(--blue); background: #eef6ff; }
 #operation-dialog input:not([type="checkbox"]) { height: 40px; min-width: 0; width: 100%; padding: 0 10px; background: #fff; border: 1px solid #cbd6dd; border-radius: 4px; font: inherit; font-weight: 400; }
 #operation-dialog .consent { margin-top: 18px; }
 .operation-error { margin: 16px 0 0; color: var(--red); font-size: 12px; overflow-wrap: anywhere; }
