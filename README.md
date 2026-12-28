@@ -228,6 +228,7 @@ Verify cleanup of any tenant-scoped items too; deleting the Azure resource group
 |---|---|
 | [REFERENCE.md](docs/REFERENCE.md) | Full capability matrix · every deployed resource · demo walkthrough · cost breakdown · folder layout · optional add-ons · troubleshooting |
 | [STAGE-FABRIC.md](docs/STAGE-FABRIC.md) | Optional F2 capacity, keyless Extended Eventstream, three dashboards, dual-workspace mirroring, verification, administrator prerequisites, scheduled suspension, and tenant-item cleanup |
+| [Fabric observability labs](docs/FABRIC-OBSERVABILITY.md) | Trace a missing signal, correlate orders, investigate capacity and job failures, compare Azure Monitor integrations, and explore optional workloads with read-only KQL checks |
 | [COST-GUIDE.md](docs/COST-GUIDE.md) | Dated resource inventory · public-rate examples · usage formulas · optional agents · stop-versus-delete guidance |
 | [Lab Control Center](docs/LAB-CONTROL-CENTER.md) | Application guide, screenshot, traffic and agent capabilities, safety boundaries, and links to the guided scenarios |
 | [HEALTH-MODEL-TUTORIAL.md](docs/HEALTH-MODEL-TUTORIAL.md) | Standalone course: explore, extend and break a user-flow health model on a small café workload; the [lab user-flow model plan](docs/healthmodel/lab/plan.md) is a bigger model of the same kind for this lab |

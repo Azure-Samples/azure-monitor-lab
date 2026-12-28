@@ -1,0 +1,7 @@
+// Replace the zero GUID with the monitored workspace ID when running manually.
+ItemJobEventLogs
+| where Timestamp between (ago(24h) .. now())
+| where WorkspaceId =~ '00000000-0000-0000-0000-000000000000'
+| where isnotempty(JobInstanceId)
+| summarize arg_max(Timestamp, JobStatus) by ItemId, JobInstanceId
+| summarize Evidence=count(), Attention=countif(JobStatus =~ 'Failed')

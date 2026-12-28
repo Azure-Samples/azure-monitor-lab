@@ -1,0 +1,15 @@
+// One exact operational/business pair per seeded correlation, independent of seed age.
+let expected = datatable(CorrelationId:string, ExpectedOp:string, ExpectedOrder:string, ExpectedAmount:real)
+[
+    'SYNTHETIC-001', 'Error', 'Failed', 49.0,
+    'SYNTHETIC-002', 'Healthy', 'Completed', 25.0
+];
+let samples = LabSampleEvents
+| where IsSynthetic and SampleId startswith_cs 'amlab-synthetic-v1-'
+| project CorrelationId, Kind, Outcome, Amount;
+expected
+| join kind=inner samples on CorrelationId
+| summarize Rows=count(), Ops=countif(Kind == 'Operational' and Outcome == ExpectedOp),
+    Orders=countif(Kind == 'Business' and Outcome == ExpectedOrder and Amount == ExpectedAmount) by CorrelationId
+| summarize Evidence=countif(Rows == 2 and Ops == 1 and Orders == 1), Observed=count()
+| project Evidence, Attention=iff(Observed == 0, 0, 2 - Evidence)

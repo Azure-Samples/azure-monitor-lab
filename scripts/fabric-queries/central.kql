@@ -1,0 +1,4 @@
+// Run on the central mirror endpoint. TimeGenerated is event time, not mirror arrival.
+external_table('AppServiceHTTPLogs')
+| where TimeGenerated between (ago(1h) .. now())
+| summarize Evidence=count(), Attention=countif(toint(ScStatus) between (500 .. 599))

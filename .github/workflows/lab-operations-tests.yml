@@ -98,6 +98,8 @@ on:
       - 'scripts/setup-slis.ps1'
       - 'scripts/setup-fabric.ps1'
       - 'scripts/fabric-observability.ps1'
+      - 'scripts/test-fabric-observability.ps1'
+      - 'scripts/fabric-queries/*.kql'
       - 'scripts/fabric-connections.ps1'
       - 'scripts/fabric-mirrored-dashboard.ps1'
       - 'scripts/fabric-monitoring.ps1'

@@ -1,0 +1,5 @@
+// Sampling-adjusted request counts on the Application Insights mirror endpoint.
+external_table('AppRequests')
+| where TimeGenerated between (ago(1h) .. now())
+| extend Weight=coalesce(tolong(ItemCount), long(1))
+| summarize Evidence=sum(Weight), Attention=sumif(Weight, tobool(Success) == false)

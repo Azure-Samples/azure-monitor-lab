@@ -380,6 +380,8 @@ Use your deployment tenant's actual Microsoft Entra user UPN, not the fictitious
 
 ## Demo scenarios
 
+Start the [Fabric observability labs](FABRIC-OBSERVABILITY.md) after setup. Run the five evidence checks individually against their respective databases. The guide separates existing resources from optional workload, administrator and preview exercises. It does not require enabling every integration.
+
 See scenarios [74 through 80](DEMO-SCENARIOS.md#s74), including the guided [Mirror Azure Monitor data](DEMO-SCENARIOS.md#s80) preview scenario. The [README architecture](../README.md#architecture) shows Fabric alongside the shared Azure Monitor operational path and distinguishes Azure capacity from tenant-scoped items.
 
 For staged Bicep deployment, deploy Stage Fabric before Stage E, or rerun `40-optional-advanced.bicep` with `enableFabric=true` afterward so the Real-Time Intelligence tier is added to the Health Model. Terraform enforces this dependency automatically.

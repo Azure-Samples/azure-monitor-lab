@@ -3752,6 +3752,8 @@ Recovery resets the customer production and broken slot SQL delays to zero and t
 
 > **Requires Stage Fabric.** F2 is off by default, pinned to `swedencentral`, and costs about $0.36/hour while active at indicative PAYG retail pricing.
 
+Extend scenarios 74-80 with the [Fabric observability labs](FABRIC-OBSERVABILITY.md): run read-only checks, investigate pipeline failures, compare native and workspace telemetry, and explore governance, alerts and optional workloads.
+
 ### Story
 The lab already sends platform events to Azure Event Hubs. Fabric Eventstream turns that operational feed into a no-code streaming pipeline without replacing Azure Monitor.
 
@@ -3888,6 +3890,8 @@ Infrastructure health matters because it affects an outcome. Fabric can join ope
 ### Story
 F2 is intentionally small and can throttle under sustained demand. Capacity Metrics shows CU consumption, overload, and smoothing so teams can distinguish a query problem from a sizing problem.
 
+For a worked investigation, follow [capacity timepoint to expensive query](FABRIC-OBSERVABILITY.md#capacity).
+
 ### Click-path
 
 1. Install the Microsoft Fabric Capacity Metrics app once if needed (capacity admin and Power BI Pro/PPU/trial), then open it for the lab capacity. Installation is not automated by a documented public API.
@@ -3954,6 +3958,7 @@ Mirror Azure Monitor exposes selected Log Analytics tables to Fabric without an 
 
 ### Watch-outs
 
+- Compare [streamed records and both mirrors](FABRIC-OBSERVABILITY.md#mirrors) using separate KQL endpoints and matched UTC windows.
 - During preview, Log Analytics table-level, row-level, and column-level protections do not carry into Fabric. Review Fabric workspace access before sharing the mirrored item.
 - The `_ResourceId`, `_SubscriptionId`, and `Type` system columns are not available in mirrored tables during preview.
 - Purging onboarded data requires separate Azure Monitor and OneLake purge operations.

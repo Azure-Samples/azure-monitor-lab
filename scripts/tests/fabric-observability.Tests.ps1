@@ -32,6 +32,7 @@ function Reset-Fixture {
   $fixture.Topology = @{ sources = @(@{ name = 'source'; status = 'Running' }); destinations = @(@{ name = 'destination'; status = 'Running' }) }
   $fixture.TableExists = $true
   $fixture.LiveCount = 3
+  $fixture.CheckRow = $null
   $fixture.Samples = @{}
   $fixture.KqlError = $null
   $fixture.PartialFailure = $false
@@ -154,6 +155,10 @@ function Invoke-RestMethod {
       return @{ Tables = @((New-Table @('Count') @(,@(5))), (New-Table @('Severity', 'StatusDescription') @(,@(2, 'partial failure')) QueryStatus)) }
     }
     $query = ($Body | ConvertFrom-Json).csl
+    if ($fixture.CheckRow) {
+      if ($Uri -notlike '*/rest/query' -or $query -match '(?m)^\s*\.') { throw 'Evidence checks must be read-only.' }
+      return @{ Tables = @((New-Table @('Evidence', 'Attention') (,$fixture.CheckRow))) }
+    }
     if ($query -eq '.show tables') {
       $rows = @()
       if ($fixture.TableExists) { $rows = @(,@('AzureDiagnosticsRaw')) }
@@ -259,6 +264,31 @@ function Test-Telemetry {
 function Test-Mirror {
   Initialize-FabricMirror -WorkspaceId workspace -SourceCustomerId $customerId -Tables AzureActivity, Perf
 }
+
+Reset-Fixture
+$checkScript = Join-Path $source 'scripts/test-fabric-observability.ps1'
+$target = @{ QueryServiceUri = $endpoint; DatabaseName = 'MonitoringTelemetry' }
+Assert-Failure { & $checkScript @target -Check jobs } '*source workspace*'
+if ($fixture.Requests.Count) { throw 'An unscoped job check must not query a shared database.' }
+$fixture.CheckRow = @(0, 0)
+if ((& $checkScript @target -Check stream).Status -ne 'Pending') { throw 'Empty ingestion cannot verify a stream.' }
+$fixture.CheckRow = @(2, 0)
+foreach ($check in 'samples', 'central', 'requests') {
+  $result = & $checkScript @target -Check $check
+  if ($result.Status -ne 'Verified' -or $result.Evidence -ne 2) { throw "Expected evidence for $check." }
+}
+$fixture.CheckRow = @(7, 1)
+$workspace = [guid]::NewGuid()
+$result = & $checkScript @target -Check jobs -WorkspaceId $workspace
+$sent = ($fixture.Requests[-1].Body | ConvertFrom-Json).csl
+if ($result.Status -ne 'ActionRequired' -or $result.Attention -ne 1 -or $sent -notlike "*WorkspaceId =~ '$workspace'*") {
+  throw 'Failed jobs must be flagged and limited to the source workspace.'
+}
+$fixture.CheckRow = @(1, $null)
+Assert-Failure { & $checkScript @target -Check requests } '*Invalid count*'
+$fixture.PartialFailure = $true
+Assert-Failure { & $checkScript @target -Check stream } '*partial failure*'
+Reset-Fixture
 
 try { throw 'Non-HTTP failure.' } catch {
   if ((Get-FabricErrorDetail -ErrorRecord $_) -ne 'Non-HTTP failure.') {

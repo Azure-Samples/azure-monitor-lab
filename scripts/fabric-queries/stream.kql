@@ -1,0 +1,5 @@
+// Envelopes received, not individual log records. Compare with the dashboard rate.
+AzureDiagnosticsRaw
+| where ingestion_time() between (ago(15m) .. now())
+| summarize Evidence=count(), Latest=max(ingestion_time())
+| project Evidence, Attention=iff(Latest < ago(5m), 1, 0)
