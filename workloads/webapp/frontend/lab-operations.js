@@ -41,6 +41,7 @@ export function initializeLabOperations({ refreshIcons }) {
     byId('operations-connect').disabled = pending || dialog.open;
     byId('operations-refresh').disabled = pending || !available || !runs.some(run => !terminal(run));
     byId('operation-review').disabled = pending;
+    byId('operation-copy').disabled = pending || !proposal;
     byId('operation-fault').disabled = pending || !faultMenu;
     byId('operation-approve').disabled = pending || approvalSent || !proposal || Date.now() >= Date.parse(proposal.expiresAt)
       || !byId('operation-consent').checked || byId('operation-target-confirm').value.trim().toLowerCase() !== proposal.target.resourceGroup.toLowerCase();
@@ -70,7 +71,11 @@ export function initializeLabOperations({ refreshIcons }) {
   }
   function details(values) {
     const list = element('dl', undefined, 'operation-details');
-    for (const [name, value] of Object.entries(values)) list.append(element('dt', name), element('dd', String(value ?? 'Not configured')));
+    for (const [name, value] of Object.entries(values)) {
+      const description = element('dd');
+      description.append(value ?? 'Not configured');
+      list.append(element('dt', name), description);
+    }
     return list;
   }
   function renderIncident() {
@@ -271,7 +276,8 @@ Use the Azure SRE Agent MCP when available. Rank evidence-backed root-cause hypo
       if (!data.proposal || data.proposal.parameters.operation !== operation) throw new Error('Operation approval could not be verified.');
       proposal = data.proposal;
       byId('operation-impact').textContent = proposal.action.impact;
-      byId('operation-preview').replaceChildren(details({ Script: proposal.action.script, 'Resource group': proposal.target.resourceGroup, Subscription: proposal.target.subscriptionId,
+      byId('operation-resource-name').textContent = proposal.target.resourceGroup;
+      byId('operation-preview').replaceChildren(details({ Script: proposal.action.script, 'Resource group': byId('operation-resource-group'), Subscription: proposal.target.subscriptionId,
         Tenant: proposal.target.tenantId, 'Azure job': proposal.target.jobResourceId, Image: proposal.target.image,
         ...(isSlotOperation(operation) ? { 'Requested slot': operation === 'slot-failure' ? 'Broken (HTTP 503)' : 'Working (HTTP 200)' } : {}),
         ...(faultIds.includes(operation) || operation === 'customer-recover' ? { 'Customer application': incidentLinks.application,
@@ -281,12 +287,27 @@ Use the Azure SRE Agent MCP when available. Rank evidence-backed root-cause hypo
         ...(selected.id === 'usage' ? { Users: proposal.parameters.count, Concurrency: proposal.parameters.concurrency, 'Repeat users': proposal.parameters.repeatUsers, Route: '/customer/' } : {}),
         ...(selected.id === 'annotation' ? { Marker: proposal.parameters.name, Category: proposal.parameters.category } : {}) }));
       byId('operation-expiry').textContent = `Approval expires ${new Date(proposal.expiresAt).toLocaleTimeString()}`;
+      byId('operation-copy-status').textContent = '';
       byId('operation-prepare-form').hidden = true;
       byId('operation-approve-form').hidden = false;
       byId('operation-error').textContent = '';
       byId('operation-target-confirm').focus();
     } catch (error) { byId('operation-error').textContent = error.message; }
     finally { pending = false; controls(); }
+  });
+  byId('operation-copy').addEventListener('click', async () => {
+    const current = proposal;
+    if (!current) return;
+    const status = byId('operation-copy-status');
+    try {
+      await navigator.clipboard.writeText(current.target.resourceGroup);
+    } catch {
+      if (current === proposal) status.textContent = 'Clipboard unavailable. Copy the resource group name from the preview manually.';
+      return;
+    }
+    if (current !== proposal) return;
+    status.textContent = 'Resource group name copied. Paste it to confirm.';
+    byId('operation-target-confirm').select();
   });
   byId('operation-approve-form').addEventListener('submit', async event => {
     event.preventDefault();

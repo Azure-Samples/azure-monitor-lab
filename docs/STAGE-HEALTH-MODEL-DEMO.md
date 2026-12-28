@@ -64,7 +64,7 @@ Open **Control Center > Health Model** and switch between **Lab user flows** and
 
 ## Costs and lifecycle
 
-The Standard S1 plan costs more than Basic B1; private networking, Storage, monitoring and retained data also add charges. An existing Café plan in the same region is upgraded to S1 on redeployment. **Stop Lab** stops both web apps but does not stop App Service plan or retained-data billing. **Start Lab** starts both. The usual lab teardown removes the demo resources in the same resource group; never delete Azure Monitor-managed groups directly.
+The Standard S1 plan costs more than Basic B1; private networking, Storage, monitoring and retained data also add charges. An existing Café plan in the same region is upgraded to S1 on redeployment. **Stop Lab** stops the Café app but keeps the Control Center running. App Service plan and retained-data billing continue. **Start Lab** restarts the Café app. The usual lab teardown removes the demo resources in the same resource group; never delete Azure Monitor-managed groups directly.
 
 Setting the stage back to `false` does **not** remove its resources or stop their billing. Bicep incremental deployments retain them; Terraform removes only the stage's deployment-history record, not its nested workloads, models or RBAC. Use explicit lab teardown for cleanup. No fault injection runs during deployment or completion. Use the standalone tutorial's break/fix exercises only when you intentionally want to demonstrate failures.
 

@@ -147,7 +147,7 @@ function Invoke-FakeAzure {
       if (($args -join ' ') -match '\[0\]\.name') { return 'app-test' }
       if ($fixture.AllResourcesStopped) { return '[{"name":"app-test","state":"Stopped"},{"name":"app-cafe-abcdefghijklm","state":"Stopped"}]' }
       if ($fixture.CafeStopped) { return '[{"name":"app-test","state":"Running","defaultHostName":"app-test.azurewebsites.net"},{"name":"app-cafe-abcdefghijklm","state":"Stopped","defaultHostName":"app-cafe-abcdefghijklm.azurewebsites.net"}]' }
-      return '[{"name":"app-test","state":"Running","defaultHostName":"app-test.azurewebsites.net"},{"name":"app-cafe-abcdefghijklm","state":"Running","defaultHostName":"app-cafe-abcdefghijklm.azurewebsites.net"}]'
+      return '[{"name":"app-amlab-test","state":"Running","defaultHostName":"app-amlab-test.azurewebsites.net"},{"name":"app-amlab-test-customer","state":"Running","defaultHostName":"app-amlab-test-customer.azurewebsites.net"},{"name":"app-cafe-abcdefghijklm","state":"Running","defaultHostName":"app-cafe-abcdefghijklm.azurewebsites.net"}]'
     }
     'resource show' {
       if ($args -contains '2023-11-01' -and $args -contains 'properties.state') { return $fixture.FabricState }
@@ -550,6 +550,11 @@ try {
     if (-not $rejected) { throw "Runner did not stop for $failure." }
     $fixture[$failure] = $false
     $fixture.AllResourcesStopped = $false
+  }
+  $webStops = @($fixture.Calls | Where-Object { $_.Tool -eq 'az' -and ($_.Arguments[0..1] -join ' ') -eq 'webapp stop' })
+  if ($webStops.Where({ $_.Arguments -contains $env:LAB_WEB_APP_NAME }).Count -or
+      -not $webStops.Where({ $_.Arguments -contains $env:LAB_CUSTOMER_WEB_APP_NAME }).Count) {
+    throw 'Stop Lab must preserve the Control Center and stop the separate customer app.'
   }
   foreach ($expectedStop in @('vm deallocate', 'vmss deallocate', 'aks stop', 'webapp stop')) {
     if (-not @($fixture.Calls | Where-Object { $_.Tool -eq 'az' -and ($_.Arguments[0..1] -join ' ') -eq $expectedStop }).Count) {
