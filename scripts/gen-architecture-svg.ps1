@@ -124,9 +124,9 @@ $nodes = [ordered]@{
   HEALTH = @{ col = 'USE'; i = 7; lines = @('Health Models','workload health');  icons = @('health') }
   COPILOT = @{ col = 'USE'; i = 8; lines = @('GitHub Copilot CLI','guided investigation'); icons = @('copilot') }
 
-  EVSTR = @{ col = 'COL'; top = 1180; lines = @('Fabric Eventstream','Event Hubs source'); icons = @('eventstream') }
+  EVSTR = @{ col = 'COL'; top = 1180; lines = @('Fabric Eventstream','Event Hubs · workspace identity'); icons = @('eventstream') }
   EH = @{ col = 'DATA'; top = 1180; lines = @('Eventhouse / KQL database','streamed and mirrored analytics'); icons = @('eventhouse') }
-  RTD = @{ col = 'USE'; top = 1180; lines = @('Real-Time Dashboard','guided portal setup'); icons = @('dashboard') }
+  RTD = @{ col = 'USE'; top = 1180; lines = @('Real-Time Dashboards','Live health · central logs · app insights'); icons = @('dashboard') }
   DELTA = @{ col = 'COL'; top = 1310; lines = @('Mirrored Azure Monitor','Delta Lake · read-only shortcuts'); icons = @('fabric') }
 }
 
@@ -150,7 +150,7 @@ function Esc($s)     { $s -replace '&','&amp;' -replace '<','&lt;' -replace '>',
 $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 $W $H' font-family='Segoe UI, Helvetica, Arial, sans-serif' role='img' aria-labelledby='architecture-title architecture-description'>")
 [void]$sb.AppendLine("<title id='architecture-title'>Azure Observability Lab architecture</title>")
-[void]$sb.AppendLine("<desc id='architecture-description'>Azure Monitor retains operational logs, metrics, and traces from VMs, AKS, the Control Center, and the customer application (App Service, Service Bus, Function App, SQL Database). OpenTelemetry VM metrics, Observability Agent issues, SRE Agent, and Copilot CLI share this operational monitoring architecture. The collection lane also includes Azure Monitor Pipeline. ACR supplies the approved Container Apps Job image. Fabric F2 capacity is an Azure resource; outside the resource group, Eventstream consumes the diagnostic Event Hub into Eventhouse and KQL for a guided Real-Time Dashboard. Azure Monitor mirroring (preview) also exposes central Log Analytics Delta Lake tables through read-only OneLake shortcuts in Fabric. Data stays in Azure Monitor storage; no copy is created in Fabric.</desc>")
+[void]$sb.AppendLine("<desc id='architecture-description'>Azure Monitor retains operational logs, metrics, and traces from VMs, AKS, the Control Center, and the customer application (App Service, Service Bus, Function App, SQL Database). OpenTelemetry VM metrics, Observability Agent issues, SRE Agent, and Copilot CLI share this operational monitoring architecture. The collection lane also includes Azure Monitor Pipeline. ACR supplies the approved Container Apps Job image. Fabric F2 capacity is an Azure resource; in the tenant workspace, Eventstream sends Event Hubs diagnostics to Eventhouse for the live dashboard. Two dashboards query central and Application Insights logs through read-only OneLake shortcuts without copying Azure Monitor data. Workspace monitoring, Activator and Operations Agent require separate setup.</desc>")
 [void]$sb.AppendLine("<rect x='0' y='0' width='$W' height='$H' rx='18' fill='#F1F3F8'/>")
 [void]$sb.AppendLine("<text x='$($W/2)' y='50' fill='#2D4770' font-size='32' font-weight='600' text-anchor='middle'>Azure Observability Lab</text>")
 [void]$sb.AppendLine("<text x='$($W/2)' y='77' fill='#52627A' font-size='14' text-anchor='middle'>rg-azure-monitor-lab · northeurope</text>")
@@ -167,8 +167,10 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("<text x='54' y='1198' fill='#52627A' font-size='13'>Hosted on F2 capacity</text>")
 [void]$sb.AppendLine("<text x='54' y='1220' fill='#52627A' font-size='13'>Suspend when idle</text>")
 [void]$sb.AppendLine("<text x='54' y='1338' fill='#2D4770' font-size='16' font-weight='600'>Mirroring (preview)</text>")
-[void]$sb.AppendLine("<text x='54' y='1362' fill='#52627A' font-size='13'>Central Log Analytics tables</text>")
-[void]$sb.AppendLine("<text id='fabric-mirroring-storage-note' x='404' y='1422' fill='#52627A' font-size='13'>OneLake shortcuts reference Azure Monitor Delta storage · no data copy · guided portal setup</text>")
+[void]$sb.AppendLine("<text x='54' y='1362' fill='#52627A' font-size='13'>Central and Application Insights logs</text>")
+[void]$sb.AppendLine("<text id='fabric-mirroring-storage-note' x='404' y='1425' fill='#52627A' font-size='13'>OneLake shortcuts reference Azure Monitor Delta storage · no data copy</text>")
+[void]$sb.AppendLine("<text x='1154' y='1338' fill='#2D4770' font-size='16' font-weight='600'>Workspace monitoring (optional)</text>")
+[void]$sb.AppendLine("<text x='1154' y='1362' fill='#52627A' font-size='13'>Job history · Activator · Operations Agent</text>")
 
 # group boxes
 foreach ($key in $cols.Keys) {
@@ -198,7 +200,7 @@ foreach ($e in $edges) {
   }
 }
 
-[void]$sb.AppendLine("<path id='edge-LAW-DELTA' d='M 742,209 L 710,209 L 710,1351 L 668,1351' fill='none' stroke='#0F7774' stroke-width='2' stroke-dasharray='7 5' marker-end='url(#arrow)'><title>Azure Monitor mirroring (preview): central Log Analytics Delta tables exposed through read-only OneLake shortcuts, without copying data</title></path>")
+[void]$sb.AppendLine("<path id='edge-LAW-DELTA' d='M 742,209 L 710,209 L 710,1351 L 668,1351' fill='none' stroke='#0F7774' stroke-width='2' stroke-dasharray='7 5' marker-end='url(#arrow)'><title>Azure Monitor mirroring (preview): selected Log Analytics tables exposed through read-only OneLake shortcuts, without copying data</title></path>")
 [void]$sb.AppendLine("<path id='edge-DELTA-EH' d='M 530,1392 L 530,1405 L 905,1405 L 905,1262' fill='none' stroke='#0F7774' stroke-width='2' stroke-dasharray='7 5' marker-end='url(#arrow)'><title>Eventhouse KQL access to mirrored Azure Monitor tables</title></path>")
 
 # nodes

@@ -40,51 +40,6 @@ The lab combines application, infrastructure, and AI workloads with Azure Monito
 
 [![Azure Observability Lab architecture: operational telemetry and response, customer application, and optional Event Hubs to Fabric Real-Time Intelligence analytics](docs/architecture-overview-sre.svg)](docs/architecture.drawio)
 
-### Microsoft Fabric observability architecture
-
-[Stage Fabric](docs/STAGE-FABRIC.md) is optional. Azure Monitor remains the operational monitoring system. Fabric adds two ways to analyze Azure telemetry and a third way to monitor Fabric itself.
-
-```mermaid
-flowchart TB
-    subgraph live["Stream Azure diagnostics"]
-        direction TB
-        hub["Azure Event Hubs<br/>diagnostics"] -->|Workspace identity| stream["Extended Eventstream<br/>AzureMonitorEvents"]
-        stream -->|Ingest| db["MonitoringTelemetry<br/>AzureDiagnosticsRaw"]
-        db -->|KQL| liveView["Live Health dashboard"]
-    end
-    subgraph mirror["Mirror Azure Monitor logs"]
-        direction TB
-        laws["Central workspace<br/>App Insights workspace"] -->|Selected tables| catalogs["Two mirrored catalogs<br/>Preview"]
-        catalogs -->|OneLake shortcuts| endpoints["Eventhouse KQL endpoints<br/>Read-only external tables"]
-        endpoints -->|KQL| views["Two mirrored dashboards"]
-    end
-    subgraph native["Monitor Fabric workloads"]
-        direction TB
-        items["Fabric items<br/>Jobs and operations"] -.->|Enable collection| monitor["Monitoring Item<br/>Preview"]
-        monitor -.->|Workspace telemetry| logs["Monitoring destination<br/>KQL database"]
-        logs -.->|Investigate| jobs["Job failures and duration"]
-    end
-    style live fill:#f3faf8,stroke:#82baae,color:#104b42
-    style mirror fill:#f3f8ff,stroke:#8cadd0,color:#143956
-    style native fill:#fffbf2,stroke:#d4b671,color:#663f08
-    classDef azure fill:#e8f3ff,stroke:#2873ac,color:#143956
-    classDef fabric fill:#e4f6f1,stroke:#087e72,color:#104b42
-    classDef guided fill:#fff5db,stroke:#aa7219,color:#663f08
-    class hub,laws azure
-    class stream,db,liveView,catalogs,endpoints,views fabric
-    class items,monitor,logs,jobs guided
-```
-
-**Solid arrows** show the default setup paths when prerequisites are met. **Dashed arrows** show a guided configuration. The Azure resource group contains the **F2 capacity** (Sweden Central); the workspace and its items belong to the Fabric tenant. F2 bills while active and [suspends daily at 20:00 UTC by default](docs/STAGE-FABRIC.md#default-daily-suspension).
-
-| Investigation | Where to start |
-|---|---|
-| Did a new event arrive? | [Trace the live stream](docs/FABRIC-OBSERVABILITY.md#stream) from the diagnostic setting through Event Hubs and Eventhouse to the dashboard. The separate `LabSampleEvents` tile shows synthetic orders and cannot verify live ingestion. |
-| Can I query existing logs without copying them? | [Compare both mirrors](docs/FABRIC-OBSERVABILITY.md#mirrors). Azure Monitor controls storage and retention; Fabric queries consume capacity. Check Fabric permissions separately. |
-| Did a Fabric job fail or was it throttled? | Start in Monitor Hub and [Capacity Metrics](docs/FABRIC-OBSERVABILITY.md#capacity), then [query workspace events](docs/FABRIC-OBSERVABILITY.md#workspace). [Activator and Operations Agent](docs/FABRIC-OBSERVABILITY.md#alerts) are guided options, not automatically enabled. |
-
-Run the [five read-only KQL checks](docs/FABRIC-OBSERVABILITY.md#checks) against the indicated databases, or explore [workload diagnostics](docs/FABRIC-OBSERVABILITY.md#workloads), [Azure integrations](docs/FABRIC-OBSERVABILITY.md#integrations), [governance](docs/FABRIC-OBSERVABILITY.md#governance) and [accelerators](docs/FABRIC-OBSERVABILITY.md#accelerators).
-
 ## Prerequisites
 
 - An active Azure subscription
